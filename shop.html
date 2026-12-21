@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop — Veyora</title>
+  <meta name="description" content="Browse Veyora's curated catalog across electronics, fashion, home, beauty, fitness, and accessories priced in Nigerian Naira (₦).">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/storefront.css">
+  <link rel="stylesheet" href="./css/pages/shop.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="page-main section section--tight">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb" style="margin-bottom: var(--space-4);">
+        <ol>
+          <li><a href="./index.html">Home</a></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" id="shop-breadcrumb-current">Shop</li>
+        </ol>
+      </nav>
+
+      <div class="section__header">
+        <div class="section__heading-group">
+          <h1 id="shop-page-title">Shop All Products</h1>
+          <p class="section__subtitle" id="shop-result-count">Loading catalog…</p>
+        </div>
+      </div>
+
+      <div class="shop-layout">
+        <aside id="shop-sidebar" class="shop-sidebar" aria-label="Product filters"></aside>
+
+        <section aria-label="Product listing" style="min-width: 0;">
+          <div class="shop-toolbar">
+            <div class="shop-toolbar__left">
+              <button type="button" id="shop-open-filters-btn" class="btn btn--secondary btn--sm shop-mobile-filter-btn">
+                Filters
+              </button>
+              <span class="text-sm text-secondary" id="shop-toolbar-status"></span>
+            </div>
+            <div class="shop-toolbar__sort">
+              <label for="shop-sort-select" class="text-xs text-muted">Sort:</label>
+              <select id="shop-sort-select" class="select">
+                <option value="featured">Featured</option>
+                <option value="newest">Newest</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="name_asc">Name: A–Z</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="shop-filter-chips" class="filter-chips" hidden></div>
+          <div id="shop-results"></div>
+          <div id="shop-pagination"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/shop.page.js"></script>
+</body>
+</html>

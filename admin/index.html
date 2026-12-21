@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Overview (Preview) — Veyora</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/reset.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-body">
+  <a href="#admin-main-content" class="skip-link">Skip to main content</a>
+
+  <div class="admin-layout">
+    <div id="admin-sidebar-mount"></div>
+
+    <div class="admin-main">
+      <div id="admin-topbar-mount"></div>
+
+      <main id="admin-main-content" class="admin-content">
+        <section aria-label="Key metrics" class="kpi-grid" id="admin-kpi-grid"></section>
+
+        <section class="admin-split" aria-label="Operations overview">
+          <div class="admin-panel">
+            <div class="admin-panel__header">
+              <h2 class="h4">Recent Orders (Mock Fixtures)</h2>
+              <span class="badge badge--neutral">Full admin preview</span>
+            </div>
+            <div id="admin-recent-orders"></div>
+          </div>
+
+          <div class="admin-panel">
+            <div class="admin-panel__header">
+              <h2 class="h4">Inventory Alerts</h2>
+              <span class="badge badge--warning">Threshold watch</span>
+            </div>
+            <div class="admin-panel__body" id="admin-inventory-alerts"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="../js/pages/admin-overview.page.js"></script>
+</body>
+</html>

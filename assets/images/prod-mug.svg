@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" fill="none">
+  <rect width="360" height="450" fill="#FDF3EE"/>
+  <rect x="110" y="148" width="124" height="168" rx="18" fill="#FFFFFF" stroke="#B0481B" stroke-width="8"/><path d="M234 182H260C278 182 288 196 288 220C288 244 278 258 260 258H234" stroke="#B0481B" stroke-width="10" stroke-linecap="round"/><rect x="102" y="316" width="140" height="14" rx="7" fill="#12372A"/>
+  <text x="180" y="416" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#6C726E" letter-spacing="0.12em">TABLE · PREVIEW</text>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" fill="none">
+  <rect width="360" height="450" fill="#EDF3F0"/>
+  <rect x="108" y="148" width="136" height="186" rx="34" fill="#FFFFFF" stroke="#12372A" stroke-width="8"/><path d="M244 188H276C290 188 298 200 298 216V264C298 280 290 292 276 292H244" stroke="#12372A" stroke-width="14" stroke-linecap="round"/><rect x="134" y="118" width="84" height="30" rx="12" fill="#B0481B"/><rect x="98" y="334" width="156" height="18" rx="9" fill="#12372A"/>
+  <text x="180" y="416" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#6C726E" letter-spacing="0.12em">TECH · PREVIEW</text>
+</svg>

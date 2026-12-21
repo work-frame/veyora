@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" fill="none">
+  <rect width="360" height="450" fill="#EDF3F0"/>
+  <path d="M80 230C80 144 128 96 180 96C232 96 280 144 280 230" stroke="#12372A" stroke-width="22" stroke-linecap="round"/><rect x="62" y="204" width="54" height="108" rx="26" fill="#12372A"/><rect x="244" y="204" width="54" height="108" rx="26" fill="#12372A"/><circle cx="180" cy="332" r="6" fill="#B0481B"/>
+  <text x="180" y="416" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#6C726E" letter-spacing="0.12em">AUDIO · PREVIEW</text>
+</svg>

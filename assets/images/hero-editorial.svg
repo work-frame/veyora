@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" fill="none" role="img" aria-label="Curated everyday essentials across electronics, fashion, home, beauty, fitness and accessories">
+  <rect width="800" height="640" fill="#F2F1EC"/>
+  <!-- Architectural neutral backdrops -->
+  <rect x="44" y="48" width="340" height="260" rx="16" fill="#EDF3F0"/>
+  <rect x="412" y="48" width="344" height="330" rx="16" fill="#E6E4DB"/>
+  <rect x="44" y="336" width="340" height="256" rx="16" fill="#FDF3EE"/>
+  <rect x="412" y="404" width="344" height="188" rx="16" fill="#12372A"/>
+
+  <!-- Card 1: Minimal Audio Headphones (Electronics) -->
+  <g transform="translate(130, 88)">
+    <path d="M26 112C26 60 56 26 84 26C112 26 142 60 142 112" stroke="#12372A" stroke-width="14" stroke-linecap="round"/>
+    <rect x="14" y="96" width="34" height="68" rx="16" fill="#12372A"/>
+    <rect x="120" y="96" width="34" height="68" rx="16" fill="#12372A"/>
+    <rect x="26" y="108" width="12" height="44" rx="6" fill="#EDF3F0" opacity="0.4"/>
+    <rect x="130" y="108" width="12" height="44" rx="6" fill="#EDF3F0" opacity="0.4"/>
+  </g>
+  <text x="72" y="280" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#12372A" letter-spacing="0.06em">ELECTRONICS</text>
+
+  <!-- Card 2: Structured Tote & Vessel (Fashion & Home) -->
+  <g transform="translate(486, 98)">
+    <rect x="18" y="84" width="160" height="156" rx="18" fill="#FFFFFF"/>
+    <path d="M58 84V62C58 39 76 22 98 22C120 22 138 39 138 62V84" stroke="#B0481B" stroke-width="10" stroke-linecap="round"/>
+    <rect x="52" y="128" width="92" height="6" rx="3" fill="#E4E2DA"/>
+    <circle cx="98" cy="176" r="14" fill="#EDF3F0"/>
+  </g>
+  <text x="440" y="352" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#555B57" letter-spacing="0.06em">FASHION &amp; ACCESSORIES</text>
+
+  <!-- Card 3: Ceramic Lamp & Skincare Bottle (Home & Beauty) -->
+  <g transform="translate(106, 372)">
+    <rect x="26" y="54" width="54" height="114" rx="12" fill="#B0481B"/>
+    <rect x="40" y="32" width="26" height="22" rx="4" fill="#1A1D1B"/>
+    <rect x="36" y="96" width="34" height="40" rx="4" fill="#FDF3EE" opacity="0.88"/>
+    <path d="M124 88H198L186 42H136L124 88Z" fill="#FFFFFF"/>
+    <rect x="155" y="88" width="12" height="44" fill="#C9C6BC"/>
+    <rect x="132" y="132" width="58" height="36" rx="18" fill="#12372A"/>
+  </g>
+  <text x="72" y="566" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#8F3813" letter-spacing="0.06em">HOME &amp; BEAUTY</text>
+
+  <!-- Card 4: Editorial Typographic Callout -->
+  <text x="444" y="466" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">Curated for</text>
+  <text x="444" y="502" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">everyday living.</text>
+  <text x="444" y="546" font-family="Inter, sans-serif" font-size="14" font-weight="500" fill="#C7D8D0">6 categories · Placeholder preview artwork</text>
+</svg>

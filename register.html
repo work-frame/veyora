@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account — Veyora</title>
+  <meta name="description" content="Register a Veyora customer account to track orders and manage delivery addresses.">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/pages/auth.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="auth-page">
+    <section class="auth-card" style="max-width: 500px;" aria-labelledby="register-heading">
+      <div class="auth-card__brand">
+        <a href="./index.html" class="brand-link" aria-label="Veyora Home">
+          <img src="./assets/brand/logo-mark.svg" alt="" class="brand-link__mark" width="32" height="32">
+          <span>Veyora</span>
+        </a>
+        <h1 id="register-heading" class="h2">Create your account</h1>
+        <p class="text-sm text-secondary">Save delivery addresses and follow every order from checkout to delivery.</p>
+      </div>
+
+      <div class="alert alert--info text-xs" role="status">
+        <span>Preview mode: accounts created here are stored locally in your browser only — real auth connects via Supabase later.</span>
+      </div>
+
+      <div id="register-alert" class="alert alert--danger" role="alert" hidden></div>
+
+      <form id="register-form" class="stack" novalidate>
+        <div class="field">
+          <label for="reg-name" class="field__label">Full Name<span class="field__required">*</span></label>
+          <input id="reg-name" name="fullName" type="text" class="input" autocomplete="name" placeholder="e.g. Amina Okonkwo" aria-describedby="reg-err-fullName" required>
+          <p id="reg-err-fullName" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="reg-email" class="field__label">Email Address<span class="field__required">*</span></label>
+          <input id="reg-email" name="email" type="email" class="input" autocomplete="email" placeholder="you@example.com" aria-describedby="reg-err-email" required>
+          <p id="reg-err-email" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="reg-phone" class="field__label">Nigerian Phone Number (optional)</label>
+          <input id="reg-phone" name="phone" type="tel" class="input" autocomplete="tel" placeholder="0803 123 4567" aria-describedby="reg-err-phone">
+          <p id="reg-err-phone" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="reg-password" class="field__label">Password<span class="field__required">*</span></label>
+          <div class="password-wrap">
+            <input id="reg-password" name="password" type="password" class="input" autocomplete="new-password" placeholder="At least 8 characters" aria-describedby="reg-err-password" required>
+            <button type="button" class="password-toggle" id="reg-toggle-pw" aria-label="Show password">Show</button>
+          </div>
+          <p id="reg-err-password" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="reg-confirm" class="field__label">Confirm Password<span class="field__required">*</span></label>
+          <input id="reg-confirm" name="confirmPassword" type="password" class="input" autocomplete="new-password" placeholder="Repeat your password" aria-describedby="reg-err-confirmPassword" required>
+          <p id="reg-err-confirmPassword" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="checkbox">
+            <input id="reg-terms" name="acceptTerms" type="checkbox">
+            <span>I understand this is a preview storefront and accept the draft terms of use.</span>
+          </label>
+          <p id="reg-err-acceptTerms" class="field__error" hidden></p>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block btn--lg" id="reg-submit-btn">Create Account</button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="./login.html" class="text-link">Sign in</a>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/register.page.js"></script>
+</body>
+</html>

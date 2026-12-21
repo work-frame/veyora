@@ -1,0 +1,423 @@
+/**
+ * Shared Storefront Header, Navigation, Mobile Drawer, Search, Account & Mini-Cart
+ */
+
+import { CONFIG } from '../config.js';
+import { el, replaceContent, formatNaira, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler } from '../core/dom.js';
+import { on } from '../core/events.js';
+import { readStorage, writeStorage } from '../core/storage.js';
+import { catalogService } from '../services/catalog.service.js';
+import { cartService } from '../services/cart.service.js';
+import { authService } from '../services/auth.service.js';
+import { icon } from './icons.js';
+import { openDrawer } from './drawer.js';
+import { createEmptyState } from './states.js';
+import { showToast } from './toast.js';
+import { initMotion } from './motion.js';
+
+function createSearchForm({ basePath, placeholder = 'Search products…', idSuffix = 'desktop' }) {
+  const input = el('input', {
+    type: 'search',
+    name: 'q',
+    id: `veyora-search-${idSuffix}`,
+    className: 'search-bar__input',
+    placeholder,
+    'aria-label': 'Search products',
+    autocomplete: 'off',
+  });
+
+  const clearBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'search-bar__clear',
+      'aria-label': 'Clear search',
+      hidden: true,
+      onClick: () => {
+        input.value = '';
+        clearBtn.hidden = true;
+        input.focus();
+      },
+    },
+    icon('close', { size: 14 })
+  );
+
+  input.addEventListener('input', () => {
+    clearBtn.hidden = input.value.trim().length === 0;
+  });
+
+  return el(
+    'form',
+    {
+      className: 'search-bar',
+      role: 'search',
+      onSubmit: (event) => {
+        event.preventDefault();
+        const query = input.value.trim();
+        window.location.href = query
+          ? `${basePath}shop.html?q=${encodeURIComponent(query)}`
+          : `${basePath}shop.html`;
+      },
+    },
+    el('span', { className: 'search-bar__icon' }, icon('search', { size: 16 })),
+    input,
+    clearBtn
+  );
+}
+
+async function openMiniCartDrawer(basePath) {
+  const result = await cartService.getCart();
+  const cart = result.ok ? result.data : { items: [], itemCount: 0, subtotalKobo: 0 };
+
+  const bodyContent =
+    cart.items.length === 0
+      ? createEmptyState({
+          iconName: 'cart',
+          title: 'Your cart is empty',
+          message: 'Browse our categories to add everyday essentials to your cart.',
+          actionLabel: 'Browse Catalog',
+          actionHref: `${basePath}shop.html`,
+        })
+      : el(
+          'div',
+          { className: 'mini-cart-list' },
+          cart.items.map((item) =>
+            el(
+              'div',
+              { className: 'mini-cart-item' },
+              el(
+                'a',
+                { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}` },
+                el('img', {
+                  src: resolveAssetUrl(item.imageUrl, basePath),
+                  alt: item.imageAlt || item.name,
+                  className: 'mini-cart-item__img',
+                  width: 64,
+                  height: 80,
+                  srcset: responsiveImageSrcSet(item.imageUrl, [160, 320], basePath),
+                  sizes: '64px',
+                  onError: imageErrorHandler(`${item.name} image unavailable`),
+                })
+              ),
+              el(
+                'div',
+                { style: { minWidth: '0' } },
+                el(
+                  'a',
+                  { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}`, className: 'mini-cart-item__title' },
+                  item.name
+                ),
+                el(
+                  'div',
+                  { className: 'mini-cart-item__meta' },
+                  el('span', {}, `Qty: ${item.quantity}`),
+                  el('span', { className: 'mini-cart-item__price' }, formatNaira(item.lineTotalKobo))
+                ),
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'text-link text-xs',
+                    style: { marginTop: '6px' },
+                    onClick: async () => {
+                      await cartService.removeItem(item.productId);
+                      showToast(`Removed "${item.name}".`, 'info');
+                      openMiniCartDrawer(basePath);
+                    },
+                  },
+                  'Remove'
+                )
+              )
+            )
+          )
+        );
+
+  const footerContent =
+    cart.items.length > 0
+      ? el(
+          'div',
+          { className: 'stack', style: { '--stack-gap': '0.625rem' } },
+          el(
+            'div',
+            { className: 'order-summary__total', style: { fontSize: '1rem' } },
+            el('span', {}, 'Estimated Subtotal'),
+            el('span', {}, formatNaira(cart.subtotalKobo))
+          ),
+          el('p', { className: 'text-xs text-muted' }, 'Delivery fee and final total calculated at checkout.'),
+          el('a', { href: `${basePath}checkout.html`, className: 'btn btn--primary btn--block' }, 'Checkout'),
+          el('a', { href: `${basePath}cart.html`, className: 'btn btn--secondary btn--block' }, 'View Full Cart')
+        )
+      : null;
+
+  openDrawer({
+    title: `Your Cart (${cart.itemCount})`,
+    content: bodyContent,
+    footer: footerContent,
+    side: 'right',
+  });
+}
+
+export async function initHeader({ activePage = '' } = {}) {
+  const mount = document.getElementById('site-header-mount');
+  if (!mount) return;
+
+  const basePath = CONFIG.getBasePath();
+  let categories = [];
+  let currentUser = null;
+
+  // Announcement bar
+  const dismissed = readStorage(CONFIG.storageKeys.announcementDismissed, false);
+  const announcementEl = dismissed
+    ? null
+    : el(
+        'div',
+        { className: 'announcement-bar', role: 'region', 'aria-label': 'Store announcement' },
+        el(
+          'div',
+          { className: 'container announcement-bar__inner' },
+          el('span', { className: 'announcement-bar__text' }, CONFIG.announcement),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'announcement-bar__close',
+              'aria-label': 'Dismiss announcement',
+              onClick: () => {
+                announcementEl.remove();
+                writeStorage(CONFIG.storageKeys.announcementDismissed, true);
+              },
+            },
+            icon('close', { size: 15 })
+          )
+        )
+      );
+
+  // Categories dropdown
+  const dropdownId = 'nav-categories-menu';
+  const dropdownPanel = el('div', { id: dropdownId, className: 'nav-dropdown-panel', hidden: true, role: 'menu' });
+
+  const renderCategoryDropdown = () => {
+    replaceContent(
+      dropdownPanel,
+      categories.map((cat) =>
+        el(
+          'a',
+          {
+            href: `${basePath}shop.html?category=${encodeURIComponent(cat.slug)}`,
+            className: 'nav-dropdown-panel__link',
+            role: 'menuitem',
+          },
+          el('span', {}, cat.name),
+          icon('chevronRight', { size: 14 })
+        )
+      )
+    );
+  };
+
+  const catTrigger = el(
+    'button',
+    {
+      type: 'button',
+      className: 'site-nav__trigger',
+      'aria-expanded': 'false',
+      'aria-controls': dropdownId,
+      'aria-haspopup': 'true',
+      onClick: (event) => {
+        event.stopPropagation();
+        const isOpen = catTrigger.getAttribute('aria-expanded') === 'true';
+        catTrigger.setAttribute('aria-expanded', String(!isOpen));
+        dropdownPanel.hidden = isOpen;
+      },
+    },
+    'Categories',
+    icon('chevronDown', { size: 15 })
+  );
+
+  document.addEventListener('click', (event) => {
+    if (!dropdownPanel.hidden && !dropdownPanel.contains(event.target) && event.target !== catTrigger) {
+      catTrigger.setAttribute('aria-expanded', 'false');
+      dropdownPanel.hidden = true;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !dropdownPanel.hidden) {
+      catTrigger.setAttribute('aria-expanded', 'false');
+      dropdownPanel.hidden = true;
+      catTrigger.focus();
+    }
+  });
+
+  // Account link (dynamic label when signed in via mock session)
+  const accountLabel = el('span', { className: 'account-trigger__label' }, 'Account');
+  const accountLink = el(
+    'a',
+    {
+      href: `${basePath}login.html`,
+      className: 'account-trigger',
+      'aria-label': 'Sign in or account',
+    },
+    icon('user', { size: 20 }),
+    accountLabel
+  );
+
+  const syncAuthUI = (user) => {
+    currentUser = user;
+    if (user) {
+      const firstName = (user.fullName || 'Account').split(' ')[0];
+      accountLabel.textContent = firstName;
+      accountLink.setAttribute('href', `${basePath}account.html`);
+      accountLink.setAttribute('aria-label', `My account (${firstName})`);
+    } else {
+      accountLabel.textContent = 'Account';
+      accountLink.setAttribute('href', `${basePath}login.html`);
+      accountLink.setAttribute('aria-label', 'Sign in to Veyora');
+    }
+  };
+  on('auth:changed', syncAuthUI);
+
+  // Cart indicator
+  const cartBadge = el('span', { className: 'icon-btn__count', hidden: true }, '0');
+  const cartBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'icon-btn',
+      'aria-label': 'Open shopping cart, 0 items',
+      onClick: () => openMiniCartDrawer(basePath),
+    },
+    icon('cart', { size: 20 }),
+    cartBadge
+  );
+
+  const updateCartUI = (cart) => {
+    const count = cart?.itemCount || 0;
+    cartBadge.textContent = count > 99 ? '99+' : String(count);
+    cartBadge.hidden = count === 0;
+    cartBtn.setAttribute('aria-label', `Open shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`);
+  };
+  on('cart:updated', updateCartUI);
+
+  // Mobile search panel
+  const mobileSearchPanel = el(
+    'div',
+    { id: 'mobile-search-panel', className: 'mobile-search-panel', hidden: true },
+    el('div', { className: 'container' }, createSearchForm({ basePath, idSuffix: 'mobile' }))
+  );
+
+  const mobileSearchBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'icon-btn site-header__search-mobile-btn',
+      'aria-label': 'Toggle search',
+      'aria-expanded': 'false',
+      'aria-controls': 'mobile-search-panel',
+      onClick: () => {
+        const isOpen = mobileSearchBtn.getAttribute('aria-expanded') === 'true';
+        mobileSearchBtn.setAttribute('aria-expanded', String(!isOpen));
+        mobileSearchPanel.hidden = isOpen;
+        if (!isOpen) mobileSearchPanel.querySelector('input')?.focus();
+      },
+    },
+    icon('search', { size: 20 })
+  );
+
+  // Mobile nav drawer
+  const openMobileNav = () => {
+    openDrawer({
+      title: 'Menu',
+      side: 'left',
+      content: el(
+        'nav',
+        { className: 'drawer-nav', 'aria-label': 'Mobile navigation' },
+        el('a', { href: `${basePath}index.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'home' ? 'page' : null }, 'Home'),
+        el('a', { href: `${basePath}shop.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'shop' ? 'page' : null }, 'Shop All'),
+        el('a', { href: `${basePath}about.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'about' ? 'page' : null }, 'About'),
+        el('a', { href: `${basePath}contact.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'contact' ? 'page' : null }, 'Contact'),
+        el('div', { className: 'drawer-nav__section-title' }, 'Categories'),
+        categories.map((cat) =>
+          el(
+            'a',
+            { href: `${basePath}shop.html?category=${encodeURIComponent(cat.slug)}`, className: 'drawer-nav__link' },
+            cat.name,
+            icon('chevronRight', { size: 15 })
+          )
+        ),
+        el('div', { className: 'drawer-nav__section-title' }, 'Account'),
+        currentUser
+          ? [
+              el('a', { href: `${basePath}account.html`, className: 'drawer-nav__link' }, 'My Account'),
+              el('a', { href: `${basePath}orders.html`, className: 'drawer-nav__link' }, 'Order History'),
+            ]
+          : [
+              el('a', { href: `${basePath}login.html`, className: 'drawer-nav__link' }, 'Sign In'),
+              el('a', { href: `${basePath}register.html`, className: 'drawer-nav__link' }, 'Create Account'),
+            ],
+        el('a', { href: `${basePath}cart.html`, className: 'drawer-nav__link' }, 'Shopping Cart'),
+        el('a', { href: `${basePath}admin/index.html`, className: 'drawer-nav__link' }, 'Admin Dashboard')
+      ),
+    });
+  };
+
+  const headerEl = el(
+    'header',
+    { className: 'site-header' },
+    el(
+      'div',
+      { className: 'container site-header__inner' },
+      el(
+        'div',
+        { className: 'site-header__left' },
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'icon-btn site-header__menu-btn',
+            'aria-label': 'Open menu',
+            onClick: openMobileNav,
+          },
+          icon('menu', { size: 22 })
+        ),
+        el(
+          'a',
+          { href: `${basePath}index.html`, className: 'brand-link', 'aria-label': 'Veyora Home' },
+          el('img', { src: `${basePath}assets/brand/logo-mark.svg`, alt: '', className: 'brand-link__mark', width: 28, height: 28 }),
+          el('span', {}, CONFIG.appName)
+        )
+      ),
+      el(
+        'nav',
+        { className: 'site-nav', 'aria-label': 'Primary navigation' },
+        el('a', { href: `${basePath}shop.html`, className: 'site-nav__link', 'aria-current': activePage === 'shop' ? 'page' : null }, 'Shop'),
+        el('div', { className: 'site-nav__dropdown' }, catTrigger, dropdownPanel),
+        el('a', { href: `${basePath}about.html`, className: 'site-nav__link', 'aria-current': activePage === 'about' ? 'page' : null }, 'About'),
+        el('a', { href: `${basePath}contact.html`, className: 'site-nav__link', 'aria-current': activePage === 'contact' ? 'page' : null }, 'Contact')
+      ),
+      el(
+        'div',
+        { className: 'site-header__actions' },
+        el('div', { className: 'site-header__search-desktop' }, createSearchForm({ basePath, idSuffix: 'desktop' })),
+        mobileSearchBtn,
+        accountLink,
+        cartBtn
+      )
+    ),
+    mobileSearchPanel
+  );
+
+  replaceContent(mount, announcementEl, headerEl);
+
+  const [catRes, initialCart, userRes] = await Promise.all([
+    catalogService.listCategories(),
+    cartService.getCart(),
+    authService.getCurrentUser(),
+  ]);
+  if (catRes.ok) {
+    categories = catRes.data;
+    renderCategoryDropdown();
+  }
+  if (initialCart.ok) updateCartUI(initialCart.data);
+  if (userRes.ok) syncAuthUI(userRes.data);
+  initMotion();
+}

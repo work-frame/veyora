@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" fill="none">
+  <rect width="360" height="450" fill="#FAF3F0"/>
+  <rect x="122" y="158" width="116" height="186" rx="20" fill="#FFFFFF" stroke="#12372A" stroke-width="8"/><rect x="158" y="114" width="44" height="44" rx="6" fill="#12372A"/><path d="M152 114H208M180 114V88H224" stroke="#B0481B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><rect x="144" y="218" width="72" height="66" rx="8" fill="#EDF3F0"/>
+  <text x="180" y="416" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#6C726E" letter-spacing="0.12em">SKIN · PREVIEW</text>
+</svg>

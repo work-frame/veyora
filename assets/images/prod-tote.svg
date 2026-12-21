@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" fill="none">
+  <rect width="360" height="450" fill="#FDF3EE"/>
+  <path d="M126 160V122C126 90 150 66 180 66C210 66 234 90 234 122V160" stroke="#8F3813" stroke-width="16" stroke-linecap="round"/><rect x="84" y="158" width="192" height="196" rx="22" fill="#FFFFFF" stroke="#B0481B" stroke-width="8"/><rect x="126" y="222" width="108" height="10" rx="5" fill="#E4E2DA"/>
+  <text x="180" y="416" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#6C726E" letter-spacing="0.12em">CARRY · PREVIEW</text>
+</svg>

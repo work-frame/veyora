@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design System &amp; UI Kit — Veyora</title>
+  <meta name="description" content="Internal Veyora design system reference and interactive component harness.">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/storefront.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="page-main section section--tight">
+    <div class="container stack" style="--stack-gap: 3rem;">
+      <header class="stack" style="--stack-gap: 0.75rem;">
+        <span class="eyebrow">Internal · Dev Reference Harness</span>
+        <h1>Veyora Design System &amp; UI Kit</h1>
+        <p class="lead">Live showcase of tokens, typography, Nigerian Naira (₦) formatting, accessible controls, overlays, cards, and async state patterns.</p>
+      </header>
+
+      <!-- Colour Palette -->
+      <section class="stack" aria-labelledby="ds-colors">
+        <h2 id="ds-colors">Colour Palette</h2>
+        <div class="swatch-grid">
+          <div class="swatch"><div class="swatch__color" style="background:#12372A;"></div><div class="swatch__info"><div class="swatch__name">Brand Primary</div><div class="swatch__meta">#12372A · AAA</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#EDF3F0; border-bottom:1px solid #E4E2DA;"></div><div class="swatch__info"><div class="swatch__name">Brand Soft</div><div class="swatch__meta">#EDF3F0</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#B0481B;"></div><div class="swatch__info"><div class="swatch__name">Accent Terracotta</div><div class="swatch__meta">#B0481B · AA</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#FDF3EE; border-bottom:1px solid #E4E2DA;"></div><div class="swatch__info"><div class="swatch__name">Accent Soft</div><div class="swatch__meta">#FDF3EE</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#FAF9F6; border-bottom:1px solid #E4E2DA;"></div><div class="swatch__info"><div class="swatch__name">Canvas</div><div class="swatch__meta">#FAF9F6</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#F2F1EC; border-bottom:1px solid #E4E2DA;"></div><div class="swatch__info"><div class="swatch__name">Surface Muted</div><div class="swatch__meta">#F2F1EC</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#1A1D1B;"></div><div class="swatch__info"><div class="swatch__name">Text Primary</div><div class="swatch__meta">#1A1D1B · AAA</div></div></div>
+          <div class="swatch"><div class="swatch__color" style="background:#555B57;"></div><div class="swatch__info"><div class="swatch__name">Text Secondary</div><div class="swatch__meta">#555B57 · AA+</div></div></div>
+        </div>
+      </section>
+
+      <!-- Typography & Naira Glyph -->
+      <section class="card stack" aria-labelledby="ds-type">
+        <h2 id="ds-type">Typography &amp; Naira (₦) Glyph Check</h2>
+        <div class="display-title">Display Headline — Veyora</div>
+        <h1>H1 Heading — Everything You Need</h1>
+        <h2>H2 Section Title — Shop by Category</h2>
+        <h3>H3 Card Header — Order Summary</h3>
+        <p class="lead">Lead copy with comfortable reading measure and balanced line height.</p>
+        <p class="tabular-nums" style="font-size: 1.25rem; font-weight: 700;">₦12,500 · ₦48,500 · ₦1,250,000 · ₦999.50</p>
+        <p class="font-mono text-sm text-muted">VYR-2026-00482 · VYR-ELC-001</p>
+      </section>
+
+      <!-- Buttons & Badges -->
+      <section class="card stack" aria-labelledby="ds-buttons">
+        <h2 id="ds-buttons">Buttons &amp; Status Badges</h2>
+        <div class="cluster">
+          <button type="button" class="btn btn--primary">Primary</button>
+          <button type="button" class="btn btn--accent">Accent</button>
+          <button type="button" class="btn btn--secondary">Secondary</button>
+          <button type="button" class="btn btn--soft">Soft</button>
+          <button type="button" class="btn btn--ghost">Ghost</button>
+          <button type="button" class="btn btn--danger">Danger</button>
+          <button type="button" class="btn btn--primary" disabled>Disabled</button>
+          <button type="button" class="btn btn--primary is-loading" aria-busy="true">Loading</button>
+        </div>
+        <div class="cluster">
+          <span class="badge badge--brand">New</span>
+          <span class="badge badge--accent">-15%</span>
+          <span class="badge badge--success">In Stock / Delivered</span>
+          <span class="badge badge--warning">Low Stock / Pending</span>
+          <span class="badge badge--danger">Out of Stock / Cancelled</span>
+          <span class="badge badge--info">Shipped</span>
+          <span class="badge badge--neutral">Draft</span>
+        </div>
+      </section>
+
+      <!-- Interactive Overlays & Notifications -->
+      <section class="card stack" aria-labelledby="ds-overlays">
+        <h2 id="ds-overlays">Toasts, Modals &amp; Drawers</h2>
+        <div class="cluster">
+          <button type="button" class="btn btn--secondary" id="btn-toast-success">Success Toast</button>
+          <button type="button" class="btn btn--secondary" id="btn-toast-warning">Warning Toast</button>
+          <button type="button" class="btn btn--secondary" id="btn-toast-error">Error Toast</button>
+          <button type="button" class="btn btn--primary" id="btn-open-modal">Open Modal</button>
+          <button type="button" class="btn btn--danger" id="btn-open-confirm">Confirm Dialog</button>
+          <button type="button" class="btn btn--soft" id="btn-open-drawer">Open Drawer</button>
+        </div>
+      </section>
+
+      <!-- Forms & Quantity Stepper -->
+      <section class="card stack" aria-labelledby="ds-forms">
+        <h2 id="ds-forms">Form Controls &amp; Validation</h2>
+        <form id="demo-validation-form" class="stack" novalidate style="max-width: 560px;">
+          <div class="field">
+            <label for="demo-name" class="field__label">Full Name<span class="field__required">*</span></label>
+            <input id="demo-name" name="name" type="text" class="input" placeholder="e.g. Amina Okonkwo" aria-describedby="demo-err-name">
+            <p id="demo-err-name" class="field__error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="demo-email" class="field__label">Email Address<span class="field__required">*</span></label>
+            <input id="demo-email" name="email" type="email" class="input" placeholder="name@example.com" aria-describedby="demo-err-email">
+            <p id="demo-err-email" class="field__error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="demo-phone" class="field__label">Nigerian Phone (optional)</label>
+            <input id="demo-phone" name="phone" type="tel" class="input" placeholder="0803 123 4567 or +234 803 123 4567" aria-describedby="demo-phone-hint demo-err-phone">
+            <p id="demo-phone-hint" class="field__hint">Supports local 080/081/090/070 or +234 format.</p>
+            <p id="demo-err-phone" class="field__error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="demo-message" class="field__label">Message<span class="field__required">*</span></label>
+            <textarea id="demo-message" name="message" class="textarea" placeholder="Write at least 10 characters…" aria-describedby="demo-err-message"></textarea>
+            <p id="demo-err-message" class="field__error" hidden></p>
+          </div>
+          <div class="cluster">
+            <div class="qty-stepper" aria-label="Sample quantity selector">
+              <button type="button" class="qty-stepper__btn" id="demo-qty-dec" aria-label="Decrease quantity">−</button>
+              <span class="qty-stepper__value" id="demo-qty-val">1</span>
+              <button type="button" class="qty-stepper__btn" id="demo-qty-inc" aria-label="Increase quantity">+</button>
+            </div>
+            <button type="submit" class="btn btn--primary">Test Validation</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Product Cards -->
+      <section class="stack" aria-labelledby="ds-products">
+        <h2 id="ds-products">Product Cards</h2>
+        <div id="ds-products-mount"></div>
+      </section>
+
+      <!-- Order Summary & Timeline -->
+      <section id="order-summary" class="stack" aria-labelledby="ds-order">
+        <h2 id="ds-order">Order Summary &amp; Status Timeline</h2>
+        <div class="card" id="ds-timeline-mount"></div>
+        <div style="max-width: 380px;" id="ds-order-summary-mount"></div>
+      </section>
+
+      <!-- Async State Patterns -->
+      <section class="stack" aria-labelledby="ds-states">
+        <h2 id="ds-states">Empty, Error &amp; Loading Skeleton States</h2>
+        <div id="ds-states-mount"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/design-system.page.js"></script>
+</body>
+</html>

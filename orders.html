@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order History — Veyora</title>
+  <meta name="description" content="View and filter your Veyora order history.">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/pages/account.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="page-main section section--tight">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb" style="margin-bottom: var(--space-4);">
+        <ol>
+          <li><a href="./index.html">Home</a></li>
+          <li aria-hidden="true">/</li>
+          <li><a href="./account.html">Account</a></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page">Order History</li>
+        </ol>
+      </nav>
+
+      <div class="section__header">
+        <div class="section__heading-group">
+          <h1>Order History</h1>
+          <p class="section__subtitle">Track current orders and review past purchases.</p>
+        </div>
+      </div>
+
+      <div id="orders-root"></div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/orders.page.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Veyora</title>
+  <meta name="description" content="Sign in to your Veyora customer account.">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/pages/auth.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="auth-page">
+    <section class="auth-card" aria-labelledby="login-heading">
+      <div class="auth-card__brand">
+        <a href="./index.html" class="brand-link" aria-label="Veyora Home">
+          <img src="./assets/brand/logo-mark.svg" alt="" class="brand-link__mark" width="32" height="32">
+          <span>Veyora</span>
+        </a>
+        <h1 id="login-heading" class="h2">Welcome back</h1>
+        <p class="text-sm text-secondary">Sign in to view your orders and saved addresses.</p>
+      </div>
+
+      <div class="alert alert--info text-xs" role="status">
+        <span>Preview mode (not real auth): try <strong>demo@veyora.example</strong> with any 6+ character password.</span>
+      </div>
+
+      <div id="login-alert" class="alert alert--danger" role="alert" hidden></div>
+
+      <form id="login-form" class="stack" novalidate>
+        <div class="field">
+          <label for="login-email" class="field__label">Email Address</label>
+          <input id="login-email" name="email" type="email" class="input" autocomplete="email" placeholder="you@example.com" aria-describedby="login-err-email" required>
+          <p id="login-err-email" class="field__error" hidden></p>
+        </div>
+
+        <div class="field">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label for="login-password" class="field__label">Password</label>
+            <button type="button" id="forgot-password-btn" class="text-link text-xs">Forgot password?</button>
+          </div>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" placeholder="Enter your password" aria-describedby="login-err-password" required>
+            <button type="button" class="password-toggle" id="login-toggle-pw" aria-label="Show password">Show</button>
+          </div>
+          <p id="login-err-password" class="field__error" hidden></p>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block btn--lg" id="login-submit-btn">Sign In</button>
+      </form>
+
+      <div class="auth-footer">
+        Don't have an account? <a href="./register.html" class="text-link">Create one</a>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/login.page.js"></script>
+</body>
+</html>

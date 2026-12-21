@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Veyora — Everything You Need. All in One Place.</title>
+  <meta name="description" content="Shop electronics, fashion, home and living, beauty, sports and fitness, and accessories in Nigeria with Veyora.">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/reset.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/storefront.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="site-header-mount"></div>
+
+  <main id="main-content" class="page-main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="container hero__grid">
+        <div class="hero__content">
+            <span class="eyebrow">Veyora Nigeria · Everyday essentials</span>
+          <h1 id="hero-heading" class="display-title">Everything You Need. All in One Place.</h1>
+          <p class="lead">A calm, dependable online store bringing together electronics, fashion, home essentials, beauty, fitness gear, and everyday accessories priced clearly in Naira (₦).</p>
+          <div class="hero__actions">
+            <a href="./shop.html" class="btn btn--primary btn--lg">Shop Catalog</a>
+            <a href="./about.html" class="btn btn--secondary btn--lg">About Veyora</a>
+          </div>
+          <div class="hero__meta">
+            <span class="hero__meta-item">Prices shown in ₦ (mock data)</span>
+            <span class="hero__meta-item">Mobile-first responsive layout</span>
+            <span class="hero__meta-item">Zero-framework HTML, CSS &amp; JS</span>
+          </div>
+        </div>
+        <div class="hero__visual">
+          <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&amp;fit=crop&amp;w=1600&amp;q=82" srcset="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&amp;fit=crop&amp;w=800&amp;q=82 800w, https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&amp;fit=crop&amp;w=1200&amp;q=82 1200w, https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&amp;fit=crop&amp;w=1600&amp;q=82 1600w" sizes="(max-width: 720px) 100vw, 50vw" alt="Curated retail display of everyday products in a bright store" width="800" height="640" fetchpriority="high">
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust Strip -->
+    <section class="trust-strip" aria-label="Shopping highlights">
+      <div class="container trust-strip__grid">
+        <div class="trust-item">
+          <span class="trust-item__icon" id="trust-icon-delivery" aria-hidden="true"></span>
+          <div>
+            <h2 class="trust-item__title">Nationwide Delivery</h2>
+            <p class="trust-item__desc">Fee options calculated by Nigerian state at checkout (TBD).</p>
+          </div>
+        </div>
+        <div class="trust-item">
+          <span class="trust-item__icon" id="trust-icon-security" aria-hidden="true"></span>
+          <div>
+            <h2 class="trust-item__title">Verified Checkout</h2>
+            <p class="trust-item__desc">Totals and stock validated server-side once integrated.</p>
+          </div>
+        </div>
+        <div class="trust-item">
+          <span class="trust-item__icon" id="trust-icon-quality" aria-hidden="true"></span>
+          <div>
+            <h2 class="trust-item__title">Clear Pricing in ₦</h2>
+            <p class="trust-item__desc">Straightforward Naira pricing with tabular digit alignment.</p>
+          </div>
+        </div>
+        <div class="trust-item">
+          <span class="trust-item__icon" id="trust-icon-support" aria-hidden="true"></span>
+          <div>
+            <h2 class="trust-item__title">Dedicated Support</h2>
+            <p class="trust-item__desc">Support channels to be finalized before launch.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="section" aria-labelledby="categories-heading">
+      <div class="container">
+        <div class="section__header">
+          <div class="section__heading-group">
+            <h2 id="categories-heading">Shop by Category</h2>
+            <p class="section__subtitle">Explore six curated multi-category departments.</p>
+          </div>
+          <a href="./shop.html" class="text-link text-sm">View all products</a>
+        </div>
+        <div id="home-categories-grid"></div>
+      </div>
+    </section>
+
+    <!-- Featured Products -->
+    <section class="section section--surface" aria-labelledby="featured-heading">
+      <div class="container">
+        <div class="section__header">
+          <div class="section__heading-group">
+            <h2 id="featured-heading">Featured Products</h2>
+            <p class="section__subtitle">Sample preview records loaded via the separated catalog service.</p>
+          </div>
+          <a href="./shop.html?sort=featured" class="text-link text-sm">Browse featured</a>
+        </div>
+        <div id="home-featured-grid"></div>
+      </div>
+    </section>
+
+    <!-- Promotional Split -->
+    <section class="section section--tight" aria-label="Category highlights">
+      <div class="container promo-grid">
+        <article class="promo-card">
+          <div>
+            <span class="eyebrow">Home &amp; Electronics</span>
+            <h2 class="promo-card__title">Practical upgrades for daily routines</h2>
+            <p class="promo-card__desc">Clean desk audio, kitchen tools, and warm lighting arranged with distraction-free presentation.</p>
+          </div>
+          <div>
+            <a href="./shop.html?category=electronics" class="btn btn--primary">Explore Electronics</a>
+          </div>
+        </article>
+        <article class="promo-card promo-card--warm">
+          <div>
+            <span class="eyebrow">Fashion &amp; Beauty</span>
+            <h2 class="promo-card__title">Everyday staples, calmly curated</h2>
+            <p class="promo-card__desc">Breathable apparel, versatile carry bags, and daily skincare presented in a unified visual system.</p>
+          </div>
+          <div>
+            <a href="./shop.html?category=fashion" class="btn btn--accent">Explore Fashion</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Recently Added -->
+    <section class="section" aria-labelledby="recent-heading">
+      <div class="container">
+        <div class="section__header">
+          <div class="section__heading-group">
+            <h2 id="recent-heading">Recently Added</h2>
+            <p class="section__subtitle">Sorted newest-first using mock fixture timestamps.</p>
+          </div>
+          <a href="./shop.html?sort=newest" class="text-link text-sm">See newest</a>
+        </div>
+        <div id="home-recent-grid"></div>
+      </div>
+    </section>
+
+    <!-- Story / Architecture Callout -->
+    <section class="section section--tight" aria-label="Veyora preview status">
+      <div class="container">
+        <div class="story-band">
+          <div class="stack" style="--stack-gap: 0.75rem;">
+            <h2>Built on a clean, framework-free foundation</h2>
+            <p>Shop, checkout, customer account, and admin workflows are ready to explore in this frontend preview. The experience runs on realistic local mock data while the future Supabase adapter remains a separate integration boundary.</p>
+          </div>
+          <a href="./admin/index.html" class="btn btn--secondary">Open Admin Dashboard</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer-mount"></div>
+  <script type="module" src="./js/pages/home.page.js"></script>
+</body>
+</html>
