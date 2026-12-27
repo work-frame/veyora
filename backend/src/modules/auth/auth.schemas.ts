@@ -1,18 +1,20 @@
 import { z } from 'zod';
 
 // Rules and wording match js/core/validators.js and the existing forms.
-const fullName = z.string('Enter your full name.').trim().min(2, 'Enter your full name.').max(120, 'Use 120 characters or fewer.');
-const email = z
+export const fullName = z.string('Enter your full name.').trim().min(2, 'Enter your full name.').max(120, 'Use 120 characters or fewer.');
+export const email = z
   .string('Enter a valid email address.')
   .trim()
   .toLowerCase()
   .max(254, 'Enter a valid email address.')
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Enter a valid email address.');
+/** Spaces, hyphens and brackets are allowed. */
+export const isNigerianMobile = (v: string) => /^(\+?234|0)[789][01]\d{8}$/.test(v.replace(/[\s\-()]/g, ''));
 const phone = z
   .string()
   .trim()
   .max(30, 'Enter a valid Nigerian phone number.')
-  .refine((v) => v === '' || /^(\+?234|0)[789][01]\d{8}$/.test(v.replace(/[\s\-()]/g, '')), 'Enter a valid Nigerian phone number.')
+  .refine((v) => v === '' || isNigerianMobile(v), 'Enter a valid Nigerian phone number.')
   .optional()
   .transform((v) => v || null);
 // The upper bound stops very long passwords being used to exhaust CPU.

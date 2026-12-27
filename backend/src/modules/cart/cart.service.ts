@@ -27,19 +27,28 @@ export interface CartChange {
 
 const guestExpiry = () => new Date(Date.now() + GUEST_CART_DAYS * 24 * 60 * 60_000);
 
+/** The only way to reach a cart. Expired guest carts do not exist as far as callers can tell. */
+const ownedCart = (tx: Database, owner: CartOwner) => {
+  const carts = tx.selectFrom('carts').select('id');
+  return 'userId' in owner
+    ? carts.where('user_id', '=', owner.userId)
+    : carts.where('guest_token_hash', '=', hashToken(owner.guestToken)).where('expires_at', '>', sql<Date>`now()`);
+};
+
+/** Changes to one cart queue here. Placing an order takes the same lock. */
+export const lockCart = async (tx: Database, owner: CartOwner) =>
+  (await ownedCart(tx, owner).forUpdate().executeTakeFirst())?.id ?? null;
+
+/** Null if this customer has no cart. */
+export const findCart = async (db: Database, owner: CartOwner): Promise<string | null> =>
+  (await ownedCart(db, owner).executeTakeFirst())?.id ?? null;
+
+/** The last step of placing an order. The cart must already be locked. */
+export async function emptyCart(tx: Database, cartId: string): Promise<void> {
+  await tx.deleteFrom('cart_items').where('cart_id', '=', cartId).execute();
+}
+
 export function createCartService(db: Database, images: ImageStorage) {
-  /** The only way to reach a cart. Expired guest carts do not exist as far as callers can tell. */
-  const ownedCart = (tx: Database, owner: CartOwner) => {
-    const carts = tx.selectFrom('carts').select('id');
-    return 'userId' in owner
-      ? carts.where('user_id', '=', owner.userId)
-      : carts.where('guest_token_hash', '=', hashToken(owner.guestToken)).where('expires_at', '>', sql<Date>`now()`);
-  };
-
-  /** Changes to one cart queue here. Checkout must take the same lock. */
-  const lockCart = async (tx: Database, owner: CartOwner) =>
-    (await ownedCart(tx, owner).forUpdate().executeTakeFirst())?.id ?? null;
-
   async function lockUserCart(tx: Database, userId: string): Promise<string> {
     await tx.insertInto('carts').values({ user_id: userId }).onConflict((oc) => oc.column('user_id').doNothing()).execute();
     return (await ownedCart(tx, { userId }).forUpdate().executeTakeFirstOrThrow()).id;

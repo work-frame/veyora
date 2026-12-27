@@ -1,6 +1,8 @@
 # Checkout and Orders: Design (Phase 5)
 
-**Status: revision 4, approved by the owner on 2026-12-27.** Implemented so far: the lock order (section 22), and stock and reservations (sections 8 and 9). Progress is tracked in `project.md`.
+**Status: revision 4, approved by the owner on 2026-12-27.** Implemented so far: the lock order (section 22), stock and reservations (sections 8 and 9), saved addresses, quotes and placing orders (sections 6 and 7), cancelling, expiry, guest access (section 14) and order emails (section 13), except those listed in `backend-architecture.md` under Order emails. Order handling for administrators (section 11) is built too; its migration 0011 is not applied. Progress is tracked in `project.md`.
+
+**Changed since by the owner (2026-12-27):** delivery follows `delivery-design.md`. Where the two differ, that document applies: one fee per **area** and method instead of per state (D20 replaces D5a), terms versions in the quote (D27), address corrections and revised arrangements (D22, D28), and delivery rows locked last (D31).
 
 It contains no delivery price, carrier, delivery time or express option, because none has been approved. Section 17 lists what is still open, and section 20 the remaining risks.
 
@@ -18,7 +20,7 @@ It contains no delivery price, carrier, delivery time or express option, because
 | # | Decision (owner, 2026-12-27) |
 | --- | --- |
 | D4 | Guests can order without an account |
-| D5a | Version 1 charges one flat fee per state and delivery method |
+| D5a | Version 1 charges one flat fee per state and delivery method. **Replaced by D20: per area and method.** |
 | D5e | Orders store a carrier name and tracking number, both optional until dispatch |
 | D5f | No free-delivery threshold in version 1 |
 | D8 | Product prices include VAT. Checkout never adds it. |
@@ -69,6 +71,8 @@ The fields are those already on the checkout page.
 - The form has one name and phone for both buyer and recipient. Sending gifts to someone else would need two more fields and is not included.
 
 ## 5. Delivery
+
+> Superseded in part by `delivery-design.md`, sections 3, 10 and 11.
 
 ### Choosing the fee
 
@@ -139,7 +143,7 @@ One transaction then does the following:
 
 Only after it is saved does the server send email and, from Phase 6, contact the payment provider.
 
-**Totals:** `total = subtotal + delivery fee`. The database checks that they add up. There is no VAT line or calculation; pages can say "Prices include VAT".
+**Totals:** `total = subtotal + delivery fee`. The database checks that they add up. There is no VAT line or calculation; pages can say "Product prices include VAT" (whether delivery fees do is open, D15).
 
 **Order numbers** look like `VYR-2612-7K3QF9`: year, month and six random characters without look-alikes. They are easy to read aloud and do not reveal how many orders you receive.
 
@@ -514,7 +518,7 @@ Each token is stored as a hash, with its order and its kind. A token of one kind
 
 Expired tokens are ignored at once and deleted by the hourly clean-up.
 
-### Rate limits (suggested)
+### Rate limits
 
 They use the existing `rate_limits` table.
 
@@ -540,7 +544,7 @@ The limit per order also stops someone from filling a customer's inbox. When it 
 | Changed prices, fees or totals | Never accepted; unknown fields are refused |
 | Reading or cancelling another customer's order | Every query is limited to the session's user or the order cookie |
 | A copied `Idempotency-Key` | Keys count only together with the customer who used them |
-| Fake orders that hold stock | Suggested limits: 20 orders an hour per address, 5 an hour per email, and 3 unpaid orders at a time per customer |
+| Fake orders that hold stock | Limits: 20 orders an hour per address; 5 an hour and 3 unpaid at a time for each account or guest email |
 | Cancelling with a forwarded link | A view link cannot cancel; that needs a separate single-use link |
 | Guessing links, or filling an inbox | Rate limits in section 14 |
 | Personal data | Kept out of logs. How long to keep it: D16. |
@@ -586,24 +590,27 @@ Determined people can still hold stock by using many addresses. Short payment de
 | D18 | How long to wait after the deadline before releasing stock? | Choose it once the provider is known | Phase 6 |
 | D19 | Are refunds approved by an administrator, or automatic? And after how long should an unfinished one raise an alert? | By an administrator at first; choose the time once the provider's normal duration is known | Phase 6 |
 
-## 18. What Phase 5 would build
+## 18. What Phase 5 builds
+
+All of it is built, except the email to the shop (D13). The migrations became 0006 to 0010, which are applied to the local development database, and 0011 (administrators), which is not.
 
 **Migrations,** split by checkpoint with the owner's approval. `0006_stock_reservations` holds the stock changes in section 8, `stock_reservations`, and the parts of `orders` and `order_items` that reservations need. Later ones add the rest: `addresses`, `delivery_states`, `delivery_methods`, `delivery_rates`, `delivery_changes`, the remaining columns of `orders` and `order_items`, `order_events`, `order_access`, `order_emails`. Payment and review tables wait for Phase 6.
 
 | Endpoint | Who |
 | --- | --- |
-| `GET /delivery-options?state=` | Anyone |
+| `GET /delivery-areas`, `GET /delivery-options?areaId=` | Anyone |
 | `POST /checkout/quote`, `POST /orders` | Guest or customer |
 | `GET /orders` | Signed-in customer |
 | `GET /orders/:id` | The order's customer, or a guest with a view cookie |
 | `POST /orders/:id/cancel` with `confirm: true` | The order's signed-in customer only |
 | `POST /orders/:id/cancel-request` | Guest with a view cookie: sends the cancellation link |
+| `POST /orders/cancel-check` | Guest: shows what the link is about, without using it up (added while building) |
 | `POST /orders/cancel-confirm` | Guest: cancels, with the token from that link |
 | `POST /orders/access`, `POST /orders/access/request` | Guest: open a link; ask for a new one |
 | `GET`, `POST /addresses`; `PATCH`, `DELETE /addresses/:id` | Signed-in customer |
 | `GET /admin/orders`, `GET /admin/orders/:id` | Admin |
-| `POST /admin/orders/:id/status`, `/dispatch-details`, `/notes`, `/contact-email`, `/emails`, `/revoke-access` | Admin |
-| `GET /admin/delivery`, `PUT /admin/delivery/states`, `PUT /admin/delivery/rates`, `POST /admin/delivery/methods`, `PATCH /admin/delivery/methods/:id`, `GET /admin/delivery/changes` | Admin |
+| `POST /admin/orders/:id/status`, `/dispatch-details`, `/address-correction`, `/contact-email`, `/delivery-arrangements`, `/notes`, `/emails`, `/revoke-access` | Admin |
+| `GET /admin/delivery`, `PUT /admin/delivery/states`, `PUT /admin/delivery/rates`, `POST /admin/delivery/areas`, `PATCH /admin/delivery/areas/:id`, `POST /admin/delivery/methods`, `PATCH /admin/delivery/methods/:id`, `GET /admin/delivery/changes` | Admin |
 | `GET /admin/inventory`, its movements and stock adjustments: the changes in section 8 | Admin |
 
 **Order of work:** the two deadlock fixes and the stock model, until all Phase 1 to 4 tests pass again; delivery; addresses; quote, orders and reservations; cancelling and expiry; guest access; emails; admin order handling. Each part is tested before the next.
@@ -629,7 +636,7 @@ As in earlier phases, each protection would then be broken on purpose to prove t
 
 ## 19. Check against the Phase 1 to 4 code
 
-Checked on 2026-12-27 by reading the code and constraints. The stock rules and locks were also tried as plain SQL in a temporary database with the real migrations, which was then deleted. That tested the database rules, **not** any order code, which does not exist. The scripts for the stock and state trials are not kept in the project; Phase 5 turns them into permanent tests. The lock test is in section 22.
+Checked on 2026-12-27 by reading the code and constraints. The stock rules and locks were also tried as plain SQL in a temporary database with the real migrations, which was then deleted. That tested the database rules, **not** any order code, which did not exist at the time. The scripts for the stock and state trials are not kept in the project; Phase 5 turns them into permanent tests. The lock test is in section 22.
 
 ### What already fits
 
@@ -731,11 +738,12 @@ Every transaction takes the locks it needs in this order, and skips those it doe
 2. an existing order, then its payment and refund, then its reservations by ID
 3. products by ID
 4. **all** variants it will touch, by ID, in one step **before changing any**
+5. delivery: state, areas, methods, fees (D31). Orders share these locks.
 
 | Transaction | Locks |
 | --- | --- |
 | Merge carts | guest cart, account cart, variants (shared) |
-| Place an order | cart, products (shared), variants |
+| Place an order | cart, products (shared), variants, delivery (shared) |
 | Cancel, expire, dispatch, refund result, reinstate | order, payment, reservations, variants |
 | Record a payment in time | order, payment, reservations |
 | Edit a product, any way | product, all its variants |

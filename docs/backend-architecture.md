@@ -1,6 +1,6 @@
 # Veyora Backend Architecture
 
-Status: Phases 1 to 4 implemented. Phase 5 is approved and in progress; Phase 6 is outlined. Last updated 2026-12-27.
+Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; its last migration, 0011, awaits approval and is not applied. Phase 6 is outlined. Last updated 2026-12-27.
 
 ## Shape
 
@@ -54,9 +54,9 @@ backend/src
 
 In development the API process can also serve the storefront (`SERVE_FRONTEND=true`), standing in for the reverse proxy. Production refuses that setting.
 
-Modules so far: `health`, `auth`, `catalog`, `inventory`, `media`, `cart`. Planned: `addresses`, `checkout`, `orders`, `payments`, `customers`, `contact`.
+Modules so far: `health`, `auth`, `catalog`, `inventory`, `media`, `cart`, `addresses`, `delivery`, `checkout`, `orders`. Planned: `payments`, `customers`, `contact`.
 
-A module may read another's tables in a query, but writes them only through that module's service. (Before Phase 3 this rule also forbade reads; that would have replaced simple joins, such as stock with product names, with extra calls.) In particular, `changeStock()` in `inventory.service.ts` is the only code that writes stock quantities.
+A module may read another's tables in a query, but writes them only through that module's service. (Before Phase 3 this rule also forbade reads; that would have replaced simple joins, such as stock with product names, with extra calls.) In particular, `changeStock()` in `inventory.service.ts` is the only code that writes stock quantities, and `delivery.writer.ts` the only code that writes delivery configuration.
 
 ## Images
 
@@ -122,12 +122,12 @@ The guest cart comes only from the caller's own cookie, and its token stops work
 
 ## Checkout, orders and stock reservation
 
-**Approved.** Implemented so far: the lock order, and stock and reservations (`src/modules/orders/order-stock.ts`). No endpoint can place an order yet. The full design is in `checkout-design.md`. In short:
+**Approved and built,** except payments (Phase 6). `POST /orders` exists but refuses every real order, because the list of payment methods in `src/modules/orders/payment-methods.ts` is empty until one is approved. Handling of orders by administrators needs migration 0011, which is not applied yet. The full design is in `checkout-design.md`. In short:
 
 - Guests can order without an account (D4). Product prices include VAT, and checkout never adds it (D8).
 - The customer confirms a quote. The server recalculates it when the order is placed and refuses if anything differs.
 - One transaction locks the cart, checks everything again, creates the order, reserves the stock and empties the cart. A repeated request returns the first order.
-- Stock is three quantities: on hand (physical), reserved, and available (`on hand - reserved`). Catalogue, cart and checkout use available; counts and adjustments change only on hand. Today's `stock_qty` becomes on hand.
+- Stock is three quantities: on hand (physical), reserved, and available (`on hand - reserved`). Catalogue, cart and checkout use available; counts and adjustments change only on hand. The former `stock_qty` is now on hand (`on_hand_qty`).
 - An order reserves stock. It is released only if the order is cancelled before payment, or its refund is confirmed.
 - A guest's link only shows the order. Cancelling needs a second, single-use link.
 - Payment is started **after** the order is saved, so a slow provider never holds locks. Unpaid orders expire, by a timer that can safely run more than once.
@@ -163,3 +163,22 @@ Phase 6 note: Paystack has deprecated `X-Paystack-Signature`. New integrations s
 | Product photos are hot-linked from Unsplash | Move to owned storage before launch |
 | Product data is fictional | Real catalogue needed before launch; the seed is development-only |
 | Kysely is pre-1.0 | Pin the version; it is a thin layer over SQL |
+
+## Order emails
+
+An email that is due is a row in `order_emails`, saved in the same transaction as the event that causes it. This is one PostgreSQL table, not a queue service.
+
+1. After the response, and every minute, a worker takes one due row at a time. `FOR UPDATE SKIP LOCKED` keeps workers apart, and the row is reserved for 5 minutes.
+2. It locks the order and checks that the email is still true. If not, it is `skipped`: for example "pay by 14:00" after the order was cancelled, or a cancellation link that was asked for more than 30 minutes ago.
+3. It makes the link and text, saves the link's hash, and sends the email outside any transaction.
+4. It records the result, but only if no other worker has taken over meanwhile.
+
+- A temporary failure is tried again after 1 and 5 minutes, 30 minutes, and 2, 6 and 12 hours. After 7 attempts, about 21 hours, the email is `failed` and logged as an error.
+- If the mail server rejects the address or message for good (5xx), it fails at once. A refused login is our own setting, so it is tried again.
+- A worker that dies leaves the row due, and another takes over after 5 minutes. The customer may then get the email twice, which was accepted in the design; it is never lost.
+- On shutdown, a worker finishes the current email and leaves the rest for the next start.
+
+- An administrator can send a failed email again. The same row is used, with a new set of attempts, so it can never become two emails. Cancellation links are left out: the guest asks for a new one.
+- If two revised arrangements are waiting to be announced, only the last one is sent.
+
+Not built: telling the shop about new orders (D13: no address given), and payment emails (Phase 6).

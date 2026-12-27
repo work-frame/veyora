@@ -1,6 +1,6 @@
 # Veyora API Contract
 
-Health, authentication, profile, catalogue, inventory and cart endpoints are implemented. The rest is the planned contract, derived from what the frontend services actually call.
+Everything here is implemented except the section "Planned" at the end, which is derived from what the frontend services call. The endpoints that read or change an order need migration 0011, which is not applied yet: see "Orders for administrators".
 
 Outside production, `GET /api/v1/openapi.json` returns an OpenAPI 3.1 document generated from the same Zod schemas that validate requests.
 
@@ -157,15 +157,161 @@ Works the same for guests and signed-in customers. The server finds the cart fro
 
 **Merging.** Call `POST /cart/merge` after signing in or confirming registration, and whenever `canMergeGuestCart` is true. `adjustments` lists what could not be kept in full, as `{ variantId, name, options, reason, requestedQuantity, quantity }`. `reason` is `unavailable`, `out_of_stock`, `limited_stock`, `quantity_limit` or `cart_full`. `requestedQuantity` is what both carts held together, `quantity` what the cart holds now. The rules are in `backend-architecture.md`, under Cart.
 
+## Saved addresses
+
+Signed-in users only, each reaching only their own.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /addresses` | All of them: the default first, then the oldest |
+| `POST /addresses` | Save one (201) |
+| `PATCH /addresses/:id` | Change only the fields sent. `{ "isDefault": true }` makes it the default. |
+| `DELETE /addresses/:id` | Returns `true`. If it was the default, the oldest one left becomes the default. |
+
+```json
+{ "id": "...", "label": "Home", "recipientName": "Ada Obi", "phone": "0803 123 4567", "street": "12 Allen Avenue",
+  "landmark": "", "city": "Ikeja", "state": "Lagos", "isDefault": true, "createdAt": "2026-12-27T12:00:00.000Z" }
+```
+
+- Requests take the same fields except `id` and `createdAt`. `landmark` and `isDefault` are optional; anything else is refused.
+- The first address is always the default. `isDefault: false` on the default has no effect: choose another one instead.
+- 400 for invalid fields, 401 without a session, 404 for an address that does not exist or belongs to someone else, 409 for more than 20.
+
+## Delivery
+
+Nothing is configured yet, so the public lists are empty. Full requests, responses and rules: `delivery-design.md`, sections 11, 12 and 19.
+
+| Endpoint | Who | Purpose |
+| --- | --- | --- |
+| `GET /delivery-areas` | Anyone | Areas that can be ordered to now, by state. An empty list is a valid answer. |
+| `GET /delivery-options?areaId=` | Anyone | Methods, fees and days for one area. 404 if there are none. |
+| `GET /admin/delivery` | Admin | States, areas, methods, rates and warnings |
+| `PUT /admin/delivery/states` | Admin | Switch states on or off; all or none |
+| `POST /admin/delivery/areas`, `PATCH /admin/delivery/areas/:id` | Admin | Create (201) or edit an area |
+| `POST /admin/delivery/methods`, `PATCH /admin/delivery/methods/:id` | Admin | Create (201) or edit a method |
+| `PUT /admin/delivery/rates` | Admin | Create or change up to 50 fees; all or none |
+| `GET /admin/delivery/changes` | Admin | History, newest first, in pages. Filters: `state`, `areaId`, `methodId`. |
+
+- Every edit sends the `version` it is based on (`null` for a new fee). 409 on `version` means that someone else changed it: reload and ask again.
+- A changed text needs `changesTerms`. `false` also needs `changeNote`.
+- A fee of 0 needs `confirmFree: true`. Switching on a statewide fee needs `courierCoversWholeState: true` and `coverageNote`.
+- In lists, field errors name the item, such as `rates.3.feeKobo`.
+- Editing a named area can also raise the version of the statewide area in that state. Reload the configuration after saving an area.
+
+## Checkout and orders
+
+Built. No payment method is approved yet, so `POST /orders` answers 503 to every new order.
+
+| Endpoint | Who | Purpose |
+| --- | --- | --- |
+| `POST /checkout/quote` | Anyone, for their own cart | The exact cost. Changes and reserves nothing. |
+| `POST /orders` | Anyone, for their own cart | Place the quoted order (201). Needs an `Idempotency-Key` header. |
+| `GET /orders?status=&page=&pageSize=` | Signed in | Own orders, newest first |
+| `GET /orders/:id` | Signed in, or a guest whose browser may view it | One order. 404 for anyone else's; 401 for a guest without access, whether or not it exists. |
+| `POST /orders/:id/cancel` with `{ "confirm": true }` | Signed in | Cancel an unpaid order. Repeating it changes nothing. 409 once it is paid or accepted. |
+
+**Quote.** The request is `{ "areaId"?, "methodId"? }`:
+
+```json
+{ "items": [ { "variantId": "...", "name": "...", "sku": "...", "options": {}, "imageUrl": null, "quantity": 1, "unitPriceKobo": 1100000, "lineTotalKobo": 1100000 } ],
+  "subtotalKobo": 1100000,
+  "deliveryOptions": [ { "methodId": "...", "name": "...", "description": "", "feeKobo": 123400, "minDays": 2, "maxDays": 5 } ],
+  "delivery": { "areaId": "...", "areaName": "...", "areaCovers": "...", "state": "Lagos", "methodId": "...", "name": "...", "description": "", "feeKobo": 123400, "minDays": 2, "maxDays": 5 },
+  "paymentMethods": [], "problems": [], "totalKobo": 1223400, "quoteId": "64 hex characters" }
+```
+
+`totalKobo` and `quoteId` are `null` until area and method are chosen, and while there is a problem. `problems[].reason` is `empty_cart`, `unavailable`, `out_of_stock`, `insufficient_stock`, `area_not_served` or `method_not_offered`, with a `variantId` for items.
+
+**Order.** The request:
+
+```json
+{ "contact": { "fullName": "Ada Obi", "email": "ada@example.com", "phone": "0803 123 4567" },
+  "shippingAddress": { "street": "12 Allen Avenue", "landmark": "", "city": "Ikeja", "state": "Lagos" },
+  "areaId": "...", "methodId": "...", "paymentMethodId": "...", "customerNote": "", "quoteId": "..." }
+```
+
+- Guests must send `contact.email`. For a signed-in customer it may be left out, and must otherwise be the account's.
+- Prices, fees and totals are refused as unknown fields.
+- The response uses the names that the order pages already read (`orderNumber`, `shippingAddressSnapshot`, `items[].nameSnapshot`, `deliveryFeeKobo` and so on), plus `options`, `delivery`, `expiresAt`, `cancelReason` and `canCancel`.
+
+| Status | When |
+| --- | --- |
+| 400 | Invalid field, or `shippingAddress.state` differs from the area's state |
+| 409 `CONFLICT` | `fieldErrors.quoteId`: something changed, show the new quote. `areaId` or `methodId`: no longer offered. None: the cart is empty, too many unpaid orders, or the key was used for a different order. |
+| 409 `OUT_OF_STOCK` | `fieldErrors["items.<variantId>"]` for every item concerned |
+| 429 | More than 20 orders an hour from one address, 5 for one customer, or 3 unpaid ones for one guest email |
+| 503 | Ordering is switched off, or the shop is too busy: safe to send again with the same key |
+
+## Guest orders
+
+After a guest orders, the browser gets an `HttpOnly` cookie, `veyora_order_<id>`, and can view that order for 24 hours. Later the guest uses the link in the email.
+
+| Endpoint | Request | Answer |
+| --- | --- | --- |
+| `POST /orders/access` | `{ "token" }` from `order.html#token=...` | The order, and a new 24-hour cookie |
+| `POST /orders/access/request` | `{ "orderNumber", "email" }` | 202, always with the same message. A link is emailed only if both match a guest order. |
+| `POST /orders/:id/cancel-request` | None; needs the cookie | 202. Emails a cancellation link and changes nothing else. 401 without the cookie, 409 once the order is paid, accepted or cancelled. |
+| `POST /orders/cancel-check` | `{ "token" }` from `cancel-order.html#token=...` | `{ orderNumber, createdAt, itemCount, totalKobo, items: [{ name, options, quantity }] }`. Does not use the link up. |
+| `POST /orders/cancel-confirm` | `{ "token", "confirm": true }` | `{ orderNumber, "status": "cancelled" }`. Works once. |
+
+- Every link that does not work gives the same 400, whatever the reason: unknown, expired, used, replaced or of another kind.
+- A guest sees most of the email address and phone number hidden (`a•••@example.com`, `•••• 567`), except in the reply to placing the order.
+- Pages must take the token from the part after `#`, remove it from the address bar, and send it only in the body.
+- 429 after 30 links that do not work in 15 minutes, 10 link or 10 cancellation requests an hour, or 10 confirmations in 15 minutes, all per address; and after 3 cancellation requests an hour for one order. More than 3 replacement links an hour for one order are silently not sent.
+
+## Orders for administrators
+
+Built. Needs migration 0011, which is **not applied** to the development database. Until it is, opening or changing an existing order fails there, for customers and guests too. Lists of orders that are empty still work.
+
+Administrators only: 401 for visitors, 403 for customers. Each action answers with the whole order, as `GET /admin/orders/:id` does.
+
+| Endpoint | Request | Purpose |
+| --- | --- | --- |
+| `GET /admin/orders` | `?search=&status=&paymentStatus=&emailFailed=true&sort=newest\|oldest&page=&pageSize=` | Summaries. `search` looks in number, name and email. |
+| `GET /admin/orders/:id` | | The order as customers see it, unmasked, plus `version`, `nextStatuses`, `userId`, `payOnDelivery`, `guestAccess`, `history` and `emails` |
+| `POST /admin/orders/:id/status` | `{ status, version }`; to cancel also `reason` and `confirm: true` | Move the order on |
+| `.../dispatch-details` | `{ carrierName, trackingNumber, version }`; `null` clears one before dispatch | Enter or correct them |
+| `.../address-correction` | `{ street?, landmark?, city?, phone?, requestedByCustomer: true, withinDeliveryArea: true, reason, version }` | D28 |
+| `.../contact-email` | `{ email, reason, version }` | Guest orders only. Ends all access and sends a new link. |
+| `.../delivery-arrangements` | Below | D22 |
+| `.../notes` | `{ note }` | Internal note. Added, never edited. |
+| `.../revoke-access` | `{ reason }` | Guest orders only. Ends every link and browser access. |
+| `.../emails` | `{ emailId }` | Send a failed email again |
+
+- **`version`** is the one from the order the administrator is looking at. If the order has changed since, the answer is 409 with `fieldErrors.version`: reload and show it again.
+- **Offer only `nextStatuses`.** Anything else is 409. Asking for the status the order already has changes nothing. A prepaid order cannot be confirmed by hand, and no request can set a payment status.
+- `shipped` needs both dispatch details: 409 with `fieldErrors.carrierName` or `trackingNumber`.
+- Cancelling a paid order makes its refund due (`refund_due`). Making the refund is Phase 6.
+
+**Revised delivery arrangement:**
+
+```json
+{ "type": "redirection", "reason": "Customer moved", "version": 7,
+  "newAddress": { "street": "5 Example Road", "landmark": "", "city": "Ibadan", "state": "Oyo" },
+  "revisedEstimate": { "minDays": 4, "maxDays": 8 },
+  "courierConfirmation": "Who confirmed it, and when",
+  "customer": { "answer": "agreed", "contactedAt": "2026-12-27T12:00:00Z", "contactedBy": "phone", "summary": "What the customer said" } }
+```
+
+| `type` | Order status | `newAddress` | Answer needed for it to apply |
+| --- | --- | --- | --- |
+| `redirection` | `shipped` | Required, with `courierConfirmation` | `agreed` |
+| `new_attempt` | `shipped` | Not allowed | `agreed` or `informed` |
+| `outside_area` | `confirmed`, `processing` | Optional | `agreed`; without a new address also `informed` |
+| `estimate` | All three | Not allowed | `agreed` or `informed` |
+
+- With the answer `declined` or `no_answer` it is saved with `decision: "not_applied"`: a record only. Nothing changes and no email is sent.
+- Estimates count working days after the order was confirmed, like the original one.
+- There is no field for a fee. The record states that it is unchanged and that the shop pays any extra cost.
+
+**For customers,** orders now also have `carrierName`, `trackingNumber` and `deliveryArrangements` (type, new address, estimate, date). Reasons, notes and what staff wrote down are never included.
+
 ## Planned (prefix `/api/v1`)
 
 | Area | Endpoints | Consumer |
 | --- | --- | --- |
-| Addresses | `GET` and `POST /addresses`; `PATCH` and `DELETE /addresses/:id` | `addressService` |
-| Checkout | `GET /delivery-options?state=`; `POST /checkout/quote`; `POST /orders` (requires `Idempotency-Key`) | `checkoutService` |
-| Orders | `GET /orders`, `/orders/:id`; `POST /orders/:id/cancel`; guest access under `/orders/access`, guest cancelling through a separate emailed link | `orderService` |
 | Payments | `POST /orders/:id/payments`; `POST /webhooks/paystack`; refunds and payment reviews under `/admin` (Phase 6) | checkout, provider |
 | Contact | `POST /contact-messages` | `contactService` |
-| Admin | `GET /admin/summary`, `/admin/customers`; orders under `/admin/orders`; delivery under `/admin/delivery` | `adminService` |
+| Admin | `GET /admin/summary`, `/admin/customers` | `adminService` |
 
-`POST /orders` accepts contact details, address, delivery option, payment method and note. It does not accept prices, fees or totals. Guests can use it without an account, and no VAT is added to product prices. The approved design is in `checkout-design.md`; section 9 there lists the order and payment statuses.
+The approved checkout design is in `checkout-design.md`; section 9 there lists the order and payment statuses.

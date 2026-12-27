@@ -2,26 +2,22 @@ import { Router, type Request, type Response } from 'express';
 import type { Database } from '../../db/pool.ts';
 import { clientAddress, consumeLimit, type LimitRule } from '../../http/rate-limit.ts';
 import { sendOk } from '../../http/responses.ts';
-import { TokenCookie } from '../../http/token-cookie.ts';
 import { parseId, parseInput } from '../../http/validate.ts';
 import { currentUser } from '../auth/auth.guards.ts';
 import type { ImageStorage } from '../media/image-storage.ts';
+import { cartOwnerOf, createCartCookie } from './cart.owner.ts';
 import { addItemBody, addItemHeaders, updateItemBody } from './cart.schemas.ts';
-import { createCartService, type CartChange, type CartOwner } from './cart.service.ts';
+import { createCartService, type CartChange } from './cart.service.ts';
 
 /** Stops scripts filling the database. Generous, because many customers share mobile addresses. */
 export const NEW_GUEST_CART_LIMIT: LimitRule = { scope: 'guest-cart-ip', limit: 300, windowSeconds: 60 * 60 };
 
 export function createCartRouter(db: Database, images: ImageStorage, publicOrigin: string): Router {
   const carts = createCartService(db, images);
-  const cookie = new TokenCookie('veyora_cart', publicOrigin);
+  const cookie = createCartCookie(publicOrigin);
   const router = Router();
 
-  function ownerOf(req: Request): CartOwner | null {
-    if (req.user) return { userId: req.user.id };
-    const guestToken = cookie.read(req);
-    return guestToken ? { guestToken } : null;
-  }
+  const ownerOf = (req: Request) => cartOwnerOf(req, cookie);
 
   function sendChange(res: Response, { cart, guestCookie }: CartChange, status = 200): void {
     if (guestCookie) cookie.write(res, guestCookie);

@@ -43,3 +43,12 @@ test('the public origin must be a bare origin', () => {
     assert.throws(() => parseEnv({ ...valid, PUBLIC_ORIGIN }), /PUBLIC_ORIGIN/, PUBLIC_ORIGIN);
   }
 });
+
+test('the delivery fee limit is optional, and never read as zero', () => {
+  assert.equal(parseEnv(valid).DELIVERY_MAX_FEE_KOBO, undefined);
+  assert.equal(parseEnv({ ...valid, DELIVERY_MAX_FEE_KOBO: '' }).DELIVERY_MAX_FEE_KOBO, undefined);
+  assert.equal(parseEnv({ ...valid, DELIVERY_MAX_FEE_KOBO: '5000000' }).DELIVERY_MAX_FEE_KOBO, 5_000_000);
+  for (const DELIVERY_MAX_FEE_KOBO of ['0', '-1', '1.5', '5e6', 'none', '100000000001']) {
+    assert.throws(() => parseEnv({ ...valid, DELIVERY_MAX_FEE_KOBO }), /DELIVERY_MAX_FEE_KOBO/, DELIVERY_MAX_FEE_KOBO);
+  }
+});

@@ -10,26 +10,35 @@ import { createRequestLogger } from './http/request-logger.ts';
 import type { Background } from './lib/background.ts';
 import type { Logger } from './lib/logger.ts';
 import type { Mailer } from './mail/mailer.ts';
+import { createAddressRouter } from './modules/addresses/addresses.routes.ts';
 import { createAdminRouter } from './modules/admin.routes.ts';
 import { loadSession } from './modules/auth/auth.guards.ts';
 import { createCartRouter } from './modules/cart/cart.routes.ts';
 import { createCatalogRouter } from './modules/catalog/catalog.routes.ts';
+import { createCheckoutRouter } from './modules/checkout/checkout.routes.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import { SessionCookie } from './modules/auth/sessions.ts';
+import { createDeliveryRouter } from './modules/delivery/delivery.routes.ts';
 import type { ImageStorage } from './modules/media/image-storage.ts';
 import { createMediaRouter } from './modules/media/media.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
+import { createGuestOrderRouter } from './modules/orders/guest-orders.routes.ts';
+import { createOrderEmailSender } from './modules/orders/order-email-sender.ts';
+import { createOrderRouter } from './modules/orders/orders.routes.ts';
+import { PAYMENT_METHODS, type PaymentMethod } from './modules/orders/payment-methods.ts';
 
 export interface AppDependencies {
-  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR'>;
+  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO'>;
   logger: Logger;
   db: Database;
   mailer: Mailer;
   background: Background;
   images: ImageStorage;
+  /** Only tests pass this. Otherwise the approved list applies, which is still empty. */
+  paymentMethods?: readonly PaymentMethod[];
 }
 
-export function createApp({ env, logger, db, mailer, background, images }: AppDependencies): Express {
+export function createApp({ env, logger, db, mailer, background, images, paymentMethods = PAYMENT_METHODS }: AppDependencies): Express {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
@@ -50,6 +59,7 @@ export function createApp({ env, logger, db, mailer, background, images }: AppDe
   // The payment webhook (Phase 6) has no Origin and needs the raw body, so it
   // must be mounted on the app above this router, not inside it.
   const cookie = new SessionCookie(env.PUBLIC_ORIGIN);
+  const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger });
   const api = Router();
   api.use(requireSameOrigin(env.PUBLIC_ORIGIN));
   api.use(express.json({ limit: '100kb' }));
@@ -61,7 +71,12 @@ export function createApp({ env, logger, db, mailer, background, images }: AppDe
   api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN }, cookie));
   api.use(createCatalogRouter(db, images));
   api.use(createCartRouter(db, images, env.PUBLIC_ORIGIN));
-  api.use('/admin', createAdminRouter(db, images));
+  api.use(createAddressRouter(db));
+  api.use(createDeliveryRouter(db));
+  api.use(createCheckoutRouter(db, images, env.PUBLIC_ORIGIN, paymentMethods, emails));
+  api.use(createOrderRouter(db, images, env.PUBLIC_ORIGIN, emails));
+  api.use(createGuestOrderRouter({ db, images, publicOrigin: env.PUBLIC_ORIGIN, background, emails }));
+  api.use('/admin', createAdminRouter(db, images, emails, env.DELIVERY_MAX_FEE_KOBO));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

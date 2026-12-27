@@ -29,6 +29,23 @@ export async function consumeLimit(db: Database, rule: LimitRule, subject: strin
   if (bucket && bucket.count > rule.limit) throw new RateLimitedError(Math.max(1, bucket.retry_after));
 }
 
+/**
+ * Counts only attempts that find nothing. Once there are too many, further
+ * attempts are refused before `find` runs, whether or not they would succeed.
+ */
+export async function limitFailures<T>(db: Database, rule: LimitRule, subject: string, find: () => Promise<T | null>): Promise<T | null> {
+  const bucket = await db
+    .selectFrom('rate_limits')
+    .select(['count', sql<number>`ceil(extract(epoch FROM expires_at - now()))::int`.as('retry_after')])
+    .where('key', '=', bucketKey(rule, subject))
+    .where('expires_at', '>', sql<Date>`now()`)
+    .executeTakeFirst();
+  if (bucket && bucket.count >= rule.limit) throw new RateLimitedError(Math.max(1, bucket.retry_after));
+  const found = await find();
+  if (found === null) await consumeLimit(db, rule, subject);
+  return found;
+}
+
 export async function clearLimit(db: Database, rule: LimitRule, subject: string): Promise<void> {
   await db.deleteFrom('rate_limits').where('key', '=', bucketKey(rule, subject)).execute();
 }

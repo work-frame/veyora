@@ -1,4 +1,4 @@
-import type { Generated, GeneratedAlways, JSONColumnType, Selectable } from 'kysely';
+import type { ColumnType, Generated, GeneratedAlways, Insertable, JSONColumnType, Selectable } from 'kysely';
 
 export type Role = 'customer' | 'admin';
 
@@ -147,6 +147,96 @@ interface InventoryMovementsTable {
   created_at: Generated<Date>;
 }
 
+interface AddressesTable {
+  id: Generated<string>;
+  user_id: string;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  street: string;
+  landmark: Generated<string>;
+  city: string;
+  state: string;
+  is_default: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export type DeliveryEntity = 'state' | 'area' | 'method' | 'rate';
+export type DeliveryChangeType = 'created' | 'material' | 'wording' | 'settings';
+
+/** In the four delivery tables, triggers set `version` and write the history. */
+interface DeliveryStatesTable {
+  state: string;
+  is_active: Generated<boolean>;
+  version: GeneratedAlways<number>;
+  updated_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+interface DeliveryAreasTable {
+  id: Generated<string>;
+  state: string;
+  /** Null for a statewide area. */
+  name: string | null;
+  covers: Generated<string>;
+  is_statewide: Generated<boolean>;
+  terms_version: Generated<number>;
+  change_note: string | null;
+  is_active: Generated<boolean>;
+  version: GeneratedAlways<number>;
+  updated_by: string;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+interface DeliveryMethodsTable {
+  id: Generated<string>;
+  name: string;
+  description: Generated<string>;
+  sort_order: Generated<number>;
+  terms_version: Generated<number>;
+  change_note: string | null;
+  is_active: Generated<boolean>;
+  version: GeneratedAlways<number>;
+  updated_by: string;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+interface DeliveryRatesTable {
+  area_id: string;
+  method_id: string;
+  fee_kobo: number;
+  min_days: number;
+  max_days: number;
+  /** Raised by trigger when the fee or days change. */
+  terms_version: GeneratedAlways<number>;
+  coverage_note: string | null;
+  is_active: Generated<boolean>;
+  version: GeneratedAlways<number>;
+  updated_by: string;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+/** Written only by triggers. */
+interface DeliveryChangesTable {
+  id: GeneratedAlways<string>;
+  entity: GeneratedAlways<DeliveryEntity>;
+  state: GeneratedAlways<string | null>;
+  area_id: GeneratedAlways<string | null>;
+  method_id: GeneratedAlways<string | null>;
+  version: GeneratedAlways<number>;
+  change_type: GeneratedAlways<DeliveryChangeType>;
+  change_note: GeneratedAlways<string | null>;
+  old_value: GeneratedAlways<Record<string, string | number | boolean | null> | null>;
+  new_value: GeneratedAlways<Record<string, string | number | boolean | null>>;
+  actor_user_id: GeneratedAlways<string>;
+  created_at: GeneratedAlways<Date>;
+}
+
 interface CartsTable {
   id: Generated<string>;
   user_id: string | null;
@@ -179,6 +269,43 @@ interface OrdersTable {
   payment_status: PaymentStatus;
   pay_on_delivery: Generated<boolean>;
   cancel_reason: CancelReason | null;
+  /** From here to total_kobo, nothing changes once the order is placed, except recorded corrections of the email, phone and address. */
+  order_number: string;
+  /** Exactly one of these two. */
+  user_id: string | null;
+  guest_token_hash: Buffer | null;
+  request_key: string;
+  request_hash: Buffer;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  shipping_street: string;
+  shipping_landmark: string;
+  shipping_city: string;
+  customer_note: string;
+  /** Also the state of the address. */
+  delivery_state: string;
+  delivery_area_id: string;
+  delivery_area_name: string;
+  delivery_area_covers: string;
+  delivery_area_terms: number;
+  delivery_method_id: string;
+  delivery_method_name: string;
+  delivery_method_description: string;
+  delivery_method_terms: number;
+  delivery_rate_terms: number;
+  delivery_min_days: number;
+  delivery_max_days: number;
+  payment_method: string;
+  payment_method_name: string;
+  expires_at: Date | null;
+  subtotal_kobo: number;
+  delivery_fee_kobo: number;
+  total_kobo: number;
+  carrier_name: Generated<string | null>;
+  tracking_number: Generated<string | null>;
+  /** Raised by trigger with every change. */
+  version: GeneratedAlways<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -188,6 +315,62 @@ interface OrderItemsTable {
   order_id: string;
   variant_id: string;
   quantity: number;
+  product_name: string;
+  sku: string;
+  options: JSONColumnType<Record<string, string>>;
+  image_url: string | null;
+  image_storage_key: string | null;
+  unit_price_kobo: number;
+  line_total_kobo: GeneratedAlways<number>;
+}
+
+export type OrderEventKind =
+  | 'placed' | 'status' | 'payment' | 'cancel_requested'
+  // Only by administrators:
+  | 'dispatch_details' | 'address_corrected' | 'email_corrected' | 'arrangement' | 'note' | 'access_ended' | 'email_resent';
+export type OrderActorKind = 'customer' | 'guest' | 'administrator' | 'system';
+
+/** Append-only. */
+interface OrderEventsTable {
+  id: Generated<string>;
+  order_id: string;
+  kind: OrderEventKind;
+  from_value: string | null;
+  to_value: string | null;
+  note: Generated<string>;
+  details: ColumnType<Record<string, unknown> | null, string | null | undefined, never>;
+  actor_kind: OrderActorKind;
+  actor_user_id: string | null;
+  created_at: Generated<Date>;
+}
+
+export type OrderAccessKind = 'view_link' | 'view_cookie' | 'cancel_link';
+
+/** Guests only. Holds hashes, never tokens. */
+interface OrderAccessTable {
+  id: GeneratedAlways<number>;
+  order_id: string;
+  kind: OrderAccessKind;
+  token_hash: Buffer;
+  created_at: Generated<Date>;
+  expires_at: Date;
+  first_used_at: Generated<Date | null>;
+}
+
+interface OrderEmailsTable {
+  id: Generated<string>;
+  order_id: string;
+  kind: 'order_received' | 'order_cancelled' | 'cancel_link' | 'order_link' | 'order_shipped' | 'delivery_changed';
+  /** Null only for 'order_link'. */
+  event_id: string | null;
+  status: Generated<'due' | 'sent' | 'failed' | 'skipped'>;
+  attempts: Generated<number>;
+  /** Those made before it was last sent again. */
+  attempts_before: Generated<number>;
+  next_attempt_at: Generated<Date>;
+  last_error: Generated<string | null>;
+  created_at: Generated<Date>;
+  finished_at: Generated<Date | null>;
 }
 
 interface StockReservationsTable {
@@ -211,11 +394,20 @@ export interface Schema {
   product_images: ProductImagesTable;
   product_variants: ProductVariantsTable;
   inventory_movements: InventoryMovementsTable;
+  addresses: AddressesTable;
+  delivery_states: DeliveryStatesTable;
+  delivery_areas: DeliveryAreasTable;
+  delivery_methods: DeliveryMethodsTable;
+  delivery_rates: DeliveryRatesTable;
+  delivery_changes: DeliveryChangesTable;
   carts: CartsTable;
   cart_items: CartItemsTable;
   cart_add_requests: CartAddRequestsTable;
   orders: OrdersTable;
   order_items: OrderItemsTable;
+  order_events: OrderEventsTable;
+  order_access: OrderAccessTable;
+  order_emails: OrderEmailsTable;
   stock_reservations: StockReservationsTable;
 }
 
@@ -223,4 +415,14 @@ export type UserRow = Selectable<UsersTable>;
 export type CategoryRow = Selectable<CategoriesTable>;
 export type ProductRow = Selectable<ProductsTable>;
 export type ProductImageRow = Selectable<ProductImagesTable>;
+export type AddressRow = Selectable<AddressesTable>;
+export type DeliveryStateRow = Selectable<DeliveryStatesTable>;
+export type DeliveryAreaRow = Selectable<DeliveryAreasTable>;
+export type DeliveryMethodRow = Selectable<DeliveryMethodsTable>;
+export type DeliveryRateRow = Selectable<DeliveryRatesTable>;
+export type OrderRow = Selectable<OrdersTable>;
+export type OrderEmailRow = Selectable<OrderEmailsTable>;
+export type OrderItemRow = Selectable<OrderItemsTable>;
+export type NewOrderRow = Insertable<OrdersTable>;
+export type NewOrderItemRow = Insertable<OrderItemsTable>;
 export type VariantRow = Selectable<ProductVariantsTable>;

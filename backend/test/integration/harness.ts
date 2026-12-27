@@ -6,6 +6,7 @@ import { createDatabase, type Database } from '../../src/db/pool.ts';
 import type { Role } from '../../src/db/schema.ts';
 import { Background } from '../../src/lib/background.ts';
 import type { MailMessage } from '../../src/mail/mailer.ts';
+import type { PaymentMethod } from '../../src/modules/orders/payment-methods.ts';
 import { hashPassword } from '../../src/modules/auth/passwords.ts';
 import { silentLogger, testEnv, testImages } from '../helpers.ts';
 import { migrateTest } from './migrations.ts';
@@ -115,14 +116,15 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function createHarness(name: string): Promise<Harness> {
+/** Without payment methods, as in the real shop today, no order can be placed through the API. */
+export async function createHarness(name: string, { paymentMethods }: { paymentMethods?: PaymentMethod[] } = {}): Promise<Harness> {
   const databaseUrl = await createTestDatabase(name);
   await migrateTest(databaseUrl);
   const db = createDatabase({ DATABASE_URL: databaseUrl, DATABASE_POOL_MAX: 10 }, silentLogger);
   const background = new Background(silentLogger);
   const outbox: MailMessage[] = [];
   const mailer = { send: async (message: MailMessage) => void outbox.push(message) };
-  const server = createApp({ env: testEnv, logger: silentLogger, db, mailer, background, images: testImages }).listen(0, '127.0.0.1');
+  const server = createApp({ env: testEnv, logger: silentLogger, db, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const passwordHash = await hashPassword(PASSWORD);

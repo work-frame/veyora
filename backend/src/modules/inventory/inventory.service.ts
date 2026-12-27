@@ -52,6 +52,23 @@ export async function recordMovement(tx: Database, variant: VariantRow, movement
     .execute();
 }
 
+const ORDERS_NAMED = 10;
+/** A person must decide which order gives way, so name them. */
+async function ordersHolding(tx: Database, variantId: string): Promise<string> {
+  const orders = await tx
+    .selectFrom('stock_reservations as r')
+    .innerJoin('order_items as i', 'i.id', 'r.order_item_id')
+    .innerJoin('orders as o', 'o.id', 'i.order_id')
+    .select(['o.order_number', 'r.quantity'])
+    .where('r.variant_id', '=', variantId)
+    .where('r.status', 'in', ['held', 'committed'])
+    .orderBy('o.created_at', 'desc')
+    .execute();
+  const named = orders.slice(0, ORDERS_NAMED).map((o) => `${o.order_number} (${o.quantity})`).join(', ');
+  const more = orders.length - ORDERS_NAMED;
+  return named && `Orders: ${named}${more > 0 ? ` and ${more} more` : ''}.`;
+}
+
 interface StockChange {
   variantId: string;
   actorId: string;
@@ -70,7 +87,7 @@ export async function changeStock(tx: Database, change: StockChange): Promise<z.
   const after = change.next(before);
   if (after < reserved || after < 0) {
     if (change.kind === 'correction') {
-      throw new AppError('CONFLICT', `${reserved} are reserved for orders, so the count cannot be lower than that.`);
+      throw new AppError('CONFLICT', `${reserved} are reserved for orders, so the count cannot be lower than that. ${await ordersHolding(tx, variant.id)}`.trim());
     }
     throw new AppError('OUT_OF_STOCK', reserved ? `Only ${available} available: ${before} in stock, ${reserved} reserved for orders.` : `Only ${before} in stock.`);
   }

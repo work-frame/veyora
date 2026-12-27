@@ -11,13 +11,27 @@
 
 **Current phase:** Phase 5 (checkout and orders). Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
-**Exact next action:** wait for the owner's approval of checkpoint 3 (delivery configuration). Nothing for it has been started.
+**Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. All states are off, and no area, method, fee or number of days exists; those are the owner's decisions.
+
+**Checkpoint 4 (saved addresses):** built and tested. Migration 0008 is applied to the local development database.
+
+**Checkpoint 5 (quotes and orders):** complete and approved on 2026-12-27. It covers quotes, placing orders as a guest or customer, order history, cancelling by signed-in customers, and expiry. Migration 0009 is applied to the local development database. No payment method is approved, so the list in `payment-methods.ts` is empty and every real order is refused.
+
+**Checkpoint 6 (guest access and order emails):** complete and approved on 2026-12-27. Migration 0010 is applied to the local development database. Emails were sent only to test mailers.
+
+**Checkpoint 7 (orders for administrators):** built and tested on 2026-12-27, awaiting the owner's review. It covers the order list and details, status changes, dispatch, address and email corrections (D28), revised arrangements (D22), notes, ending guest access, sending failed emails again, and the "shipped" and "delivery changed" emails. Its migration is a proposal, `docs/proposals/0011_order_management.sql`, and is **not applied**. Until it is, opening or changing an existing order fails on the development database, and this version must not be deployed.
+
+**Exact next action:** the owner reviews checkpoint 7 and decides whether 0011 may be applied to the local development database. With that, the backend part of Phase 5 is complete. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
 | 1 Deadlock fixes and lock order | Complete and approved |
 | 2 Inventory and reservation foundation | Complete; migration 0006 applied to the development database |
-| 3 onwards: delivery, addresses, orders, cancelling and expiry, guest access, emails, admin orders | Not started; each is a separate checkpoint |
+| 3 Delivery configuration | Complete and approved; migration 0007 applied to the development database |
+| 4 Saved addresses | Built and tested; migration 0008 applied to the development database |
+| 5 Quotes, orders, customer cancelling, expiry | Complete and approved; migration 0009 applied to the development database |
+| 6 Guest access and order emails | Complete and approved; migration 0010 applied to the development database |
+| 7 Orders for administrators, dispatch, address correction (D28), revised arrangements (D22) | Built and tested; migration 0011 is a proposal, not applied. Awaiting review. |
 
 | Phase | Status |
 | --- | --- |
@@ -37,10 +51,12 @@
 
 | # | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
-| D5b | Which states do you deliver to? | None: depends on your agreements | Launch |
+| D5b | Which states and areas do you deliver to? | None: depends on your agreements | Launch |
 | D5c | Which delivery methods, and is express real? | None: the current page's options are invented | Launch |
-| D5d | Fee and delivery days for each state and method | None: today's figures are invented | Launch |
+| D5d | Fee and delivery days for each area and method | None: today's figures are invented | Launch |
 | D5g | Which carriers? | None; typed on each order, so not needed by the software | Launch |
+| D24, D25, D30 | Refund policy; no collection from a shop; smallest launch | As designed; the refund policy needs a lawyer's answers | Launch |
+| D26 | How long to wait for a customer who does not answer about their address? | 5 working days is only a suggestion | Handling orders |
 | D6 | Payment provider and methods? | Paystack, test mode first. Decide separately on bank transfer and pay on delivery. | Phase 6 |
 | D7 | Which email service will send confirmations and resets? | Any SMTP provider with TLS. Development uses a local mail catcher. | Launch: nobody can register without it |
 | D11 | How long may an order stay unpaid? | 1 hour online, 24 hours bank transfer | Phase 6 |
@@ -57,7 +73,16 @@
 - D2 (owner, 2026-12-27): exactly two roles, `customer` and `admin`.
 - D3 (owner, 2026-12-27): products may have sizes, colours, both, neither, or other options later. Price, SKU and stock belong to the variant.
 - D4 (owner, 2026-12-27): guests can place orders without an account.
-- D5a (owner, 2026-12-27): version 1 charges one flat delivery fee per state and delivery method.
+- D5a (owner, 2026-12-27): version 1 charges one flat delivery fee per state and delivery method. **Replaced by D20.**
+- D20 (owner, 2026-12-27): one flat delivery fee per delivery **area** and method.
+- D21 (owner, 2026-12-27): a statewide fallback area only when the courier confirms coverage of the entire state.
+- D23 (owner, 2026-12-27): delivery days are Monday to Friday, excluding Nigerian national public holidays. Day 1 is the next working day after confirmation. Estimates are not guarantees.
+- D27 (owner, 2026-12-27): customers confirm again after material delivery changes; wording edits do not invalidate a quote.
+- D29 (owner, 2026-12-27): proposed delivery limits are not business requirements. Technical limits are fixed; operational ones can be set.
+- D21, D27 and D29, details (owner, 2026-12-27): the courier's confirmation is recorded for each method; a text edit must say whether it changes the terms, and wording-only edits need a reason; fees up to ₦1,000,000,000, 50 fees per request, optional `DELIVERY_MAX_FEE_KOBO` with no value set.
+- D22 (owner, 2026-12-27): a wrong address never changes the fee. The order's status decides what is possible, and every revised arrangement is recorded with the customer's answer.
+- D28 (owner, 2026-12-27): administrators may correct the street, landmark, city or phone of an order before dispatch, at the customer's request, within the same area. It is recorded.
+- D31 (owner, 2026-12-27): delivery rows are locked last.
 - D5e (owner, 2026-12-27): orders store a carrier name and tracking number, both optional until dispatch.
 - D5f (owner, 2026-12-27): no free-delivery threshold in version 1.
 - D8 (owner, 2026-12-27): product prices include VAT. Checkout must not add VAT again.
@@ -88,10 +113,16 @@
 - `0003_catalog`: `categories`, `products`, `product_images`, `product_variants`, `inventory_movements`, and the `reject_change()` trigger function. Applied to the local development database, which has no products yet.
 - `0004_protect_stock_history`: a trigger that stops `TRUNCATE` from erasing stock history. Applied to the local development database.
 - `0005_cart`: `carts`, `cart_items`, `cart_add_requests`. Applied to the local development database.
+- `0006_stock_reservations`: three stock quantities, `orders`, `order_items`, `stock_reservations`. Applied to the local development database.
+- `0007_delivery`: applied to the local development database on 2026-12-27. `delivery_states` (the 37 names, all off), `delivery_areas`, `delivery_methods`, `delivery_rates`, `delivery_changes`.
+- `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
+- `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
+- `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
+- `0011_order_management`: **proposal, not applied.** Dispatch details, order versions, recorded corrections, and two more emails.
 
 ### Tests
 
-Latest full run, 2026-12-27, after Phase 5 checkpoint 2: backend unit 13 of 13, integration 142 of 142 (PostgreSQL 17, temporary databases, 5 runs in a row), frontend 3 of 3, typecheck and build passed, `npm audit --omit=dev` found 0 vulnerabilities.
+Latest full run, 2026-12-27, after orders for administrators: backend unit 15 of 15, integration 270 of 270 (PostgreSQL 17, temporary databases), frontend 3 of 3, typecheck passed. `npm audit --omit=dev` found 0 vulnerabilities, and no dependency has changed.
 
 | Phase | Integration tests | Protections broken on purpose, all caught | Also checked |
 | --- | --- | --- | --- |
@@ -102,6 +133,11 @@ Latest full run, 2026-12-27, after Phase 5 checkpoint 2: backend unit 13 of 13, 
 | 5, checkpoint 1 | 114 of 114 | 5 (one missed at first; the test was corrected) | Two-session lock tests repeated 15 times; 4 of them fail on the code before the fix |
 | 5, checkpoint 1, after its review | 117 of 117 | 7 | The review found that PostgreSQL's error was lost when a retry also deadlocked. It is now kept and logged. Lock tests repeated 8 times. |
 | 5, checkpoint 2 | 142 of 142 | 28 (one needed two rules broken together, because either is enough) | Every change from 18 order states tried (4,518 combinations). A speed trial with 250,000 history rows found a missing index; fixed. One checkpoint 1 lock test depended on timing under load; made exact. |
+| 5, saved addresses | 148 of 148 | 12 | Requests at the same moment against the limit and the single default |
+| 5, delivery configuration | 177 of 177 | 32 (one missed at first; a test was added) | Upgrade and undo of 0007 on a database with orders; orders, cancellations and delivery changes at once without a deadlock; concurrency tests repeated 3 times |
+| 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
+| 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
+| 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
 
 The Firefox script is not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
 
@@ -128,13 +164,20 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - Other risks: `docs/backend-architecture.md`.
 - Backup and restore steps are written but not rehearsed.
 
+### Phase 6 requirements found during delivery design
+
+- **P6-R1:** refunds after dispatch, before any real prepaid order is accepted.
+- **P6-R2:** a pay-on-delivery parcel refused at the door, before pay on delivery is offered.
+
+Both need their own design and approval. See `docs/delivery-design.md`, section 18.
+
 ### Unfinished operations
 
-None. All work up to Phase 5, checkpoint 2 is in the local recovery commit on `main`; it has not been pushed. The local PostgreSQL and mail-catcher containers are running; stop them with `npm run db:stop` in `backend/`. No admin account exists in the development database yet.
+All work up to Phase 5, checkpoint 7 is committed on `main`. Checkpoint 7 still awaits the owner's review, and migration 0011 is committed only as a proposal. The local PostgreSQL and mail-catcher containers are running; stop them with `npm run db:stop` in `backend/`. No admin account exists in the development database yet.
 
 ### Documentation
 
-[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Running the backend](backend/README.md)
+[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Running the backend](backend/README.md)
 
 ---
 

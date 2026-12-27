@@ -89,13 +89,74 @@ Known limitations:
 - On a shared device, a guest cart left behind is merged into the next account to sign in there.
 - If a guest's very first two "add" requests are sent at the same moment, each creates a cart and only one is kept. The page should disable the button while the first is running.
 
+## Saved addresses (Phase 5)
+
+- Every query filters by the session's user, never by an ID from the request. Someone else's address and a missing one give the same 404, also to administrators.
+- Unknown fields, such as `userId`, are refused. Texts are stored as typed, so pages must insert them as text, never as HTML.
+- At most 20 per customer, also when requests arrive at the same moment.
+
+## Delivery configuration (Phase 5)
+
+| Concern | Protection |
+| --- | --- |
+| Who can change it | Administrators only, checked on the server for every endpoint |
+| Unpublished configuration | Customers see only what can be ordered now. Unknown, inactive and empty areas give the same 404. Courier notes are never public. |
+| Mistyped fees | Unknown fields refused; 0 must be confirmed; optional limit `DELIVERY_MAX_FEE_KOBO` |
+| Silent overwriting | Every edit names the version it is based on |
+| Traceability | Triggers record every change with old and new values and the administrator. The history cannot be edited, deleted or emptied. |
+| Changes during checkout | Delivery rows are locked while an order is saved, and its terms are compared with what the customer saw in the quote |
+
+Limits: the database owner can disable triggers, until the API gets its own role (Phase 10). Whether a text edit changes the terms, and whether a courier really covers a state, cannot be checked by software.
+
+## Checkout and orders (Phase 5)
+
+| Concern | Protection |
+| --- | --- |
+| Changed prices, fees or totals | Never accepted. Calculated on the server from locked rows and compared with what the customer was shown. |
+| Someone else's order | Every query is limited to the session's user. Another person's order and a missing one give the same 404. |
+| Orders by matching email | Never attached to an account |
+| Double orders | The cart lock, and one order per customer and key |
+| Holding stock without paying | Limits per address, account and guest email. Overdue orders expire every minute. |
+| Changed records | Triggers keep the terms of an order and its history as they were |
+| Real orders too early | The list of payment methods is empty **in code**. No setting can switch it on. |
+
+## Guest access and order emails (Phase 5)
+
+| Concern | Protection |
+| --- | --- |
+| Guessing | 256 random bits. An order number, ID or email address opens nothing. Tokens are found by their SHA-256 hash, so response times say nothing useful. |
+| Leaked database | Holds only hashes. Waiting emails contain no token: each attempt makes a new link. |
+| Leaked logs and addresses | Tokens follow `#` in links and travel in request bodies, which are not logged. Mail errors are logged as a short code, because their text can contain addresses. |
+| Mixing up kinds | View link, view cookie and cancellation link are refused outside their own purpose. Checked in the query and by triggers. |
+| A forwarded link | Shows the order, with contact details mostly hidden. It cannot cancel. |
+| Cancelling | A separate link, sent only to the order's email: once, 30 minutes, after an explicit confirmation. It ends when a newer one is requested, or when the order is paid, accepted, cancelled or expired. |
+| Old links | Opening a newer link ends older links and all cookies. Sending one ends nothing, so a stranger cannot lock the guest out. |
+| Finding out about orders | The request form always gives the same answer, before looking anything up |
+| Filling an inbox or the database | Limits per address and per order; at most 10 cookies per order |
+| Personal details to strangers | Order emails leave out name, address, phone, note and delivery area |
+
+Limits: whoever can read the guest's email can view and cancel the order. A link that was forwarded shows the name and address for up to 30 days; an administrator can end it at any time. An email can be sent twice if the server dies between sending it and recording that.
+
+Limit of guest checkout: someone who types another person's email as a guest uses up that email's guest limit for an hour. Accounts are not affected.
+
+## Orders for administrators (Phase 5)
+
+| Concern | Protection |
+| --- | --- |
+| Who can do it | Administrators only. The role is read from the database for every request, and the administrator is taken from the session. |
+| Invalid states | The server offers and accepts only approved changes, and the database checks them again together with stock and payment |
+| Payment status | No request can set it |
+| Acting on an outdated page | Every change needs the version that was seen, so a parcel cannot be sent to an address that has just been corrected |
+| Changes without a trace | The database refuses a changed address, email or tracking number that is not in the history with both values. The history cannot be edited or deleted. |
+| Prices, fee and delivery terms | Cannot be changed by anyone after ordering |
+| Internal information | Reasons, notes, courier contacts and administrators' names are never sent to customers or written to the log |
+
+Limits: software cannot check that the customer really asked or agreed, or that an address lies inside the area. It records who said so. The history keeps old addresses and email addresses; how they are removed one day depends on D16.
+
 ## Planned
 
 | Concern | Design | Phase |
 | --- | --- | --- |
-| Addresses and orders | Every query filters by the session's user | 5+ |
-| Order prices, stock at checkout | Calculated and locked on the server | 5 |
-| Guest orders | A secret link, not just an order number. It only shows the order; cancelling needs a separate single-use link. Never attach orders to an account by matching email. | 5 |
 | Payments | Verify amount, currency and reference with the provider; validate signatures on the raw body | 6 |
 | Refunds | Administrators only and audited. A refunded payment can never pay for an order again. | 6 |
 | Database access | Production runs the API with a role that cannot alter the schema | 10 |

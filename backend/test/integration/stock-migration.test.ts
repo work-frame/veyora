@@ -5,7 +5,8 @@ import { createDatabase, type Database } from '../../src/db/pool.ts';
 import { silentLogger } from '../helpers.ts';
 import { createTestDatabase } from './harness.ts';
 import { migrateTest } from './migrations.ts';
-import { place } from './order-fixtures.ts';
+import { placeBefore0009 } from './order-fixtures.ts';
+import { schemaOf } from './schema-snapshot.ts';
 
 /** Migration 0006 on a database that already has stock and history. */
 
@@ -32,17 +33,6 @@ async function shopBefore(name: string) {
   return { url, db };
 }
 
-/** Every column, constraint, index, trigger and function. */
-const schemaOf = async (db: Database) => (await sql`
-  SELECT 'column' AS kind, table_name || '.' || column_name AS name, concat_ws(' ', data_type, is_nullable, column_default, generation_expression) AS definition
-    FROM information_schema.columns WHERE table_schema = 'public'
-  UNION ALL SELECT 'constraint', conrelid::regclass || '.' || conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace = 'public'::regnamespace
-  UNION ALL SELECT 'index', indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
-  UNION ALL SELECT 'trigger', tgrelid::regclass || '.' || tgname, pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
-  UNION ALL SELECT 'function', p.oid::regprocedure::text, p.prosrc FROM pg_proc p
-    WHERE p.pronamespace = 'public'::regnamespace AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
-  ORDER BY 1, 2, 3`.execute(db)).rows;
-
 const OLD_HISTORY = sql`id, variant_id, kind, delta, qty_before, qty_after, reason, actor_user_id, created_at`;
 const historyOf = async (db: Database) => (await sql`SELECT ${OLD_HISTORY} FROM inventory_movements ORDER BY id`.execute(db)).rows;
 /** Where each row is stored: it changes if a row is rewritten, even with the same values. */
@@ -57,7 +47,7 @@ test('existing stock becomes stock on hand, and no history row is touched', asyn
   assert.equal(before.stock.length, 20);
   assert.ok(before.history.length > 50);
 
-  assert.deepEqual(await migrateTest(url), ['0006_stock_reservations']);
+  assert.deepEqual(await migrateTest(url, { count: 1 }), ['0006_stock_reservations']);
   assert.deepEqual(await stockOf(db, 'on_hand_qty'), before.stock);
   assert.deepEqual(await historyOf(db), before.history);
   assert.deepEqual(await storageOf(db), before.storage, 'not even rewritten with the same values');
@@ -70,15 +60,15 @@ test('existing stock becomes stock on hand, and no history row is touched', asyn
   const undone = await everything(db);
   assert.deepEqual(undone.schema, before.schema);
   assert.deepEqual([undone.stock, undone.history], [before.stock, before.history]);
-  assert.deepEqual(await migrateTest(url), ['0006_stock_reservations']);
+  assert.deepEqual(await migrateTest(url, { count: 1 }), ['0006_stock_reservations']);
   assert.deepEqual(await stockOf(db, 'on_hand_qty'), before.stock);
 });
 
 test('undoing is refused once an order exists, and changes nothing', async () => {
   const { url, db } = await shopBefore('stock_undo');
-  await migrateTest(url);
+  await migrateTest(url, { count: 1 });
   const variant = await db.selectFrom('product_variants').select('id').where('sku', '=', 'SKU-9').executeTakeFirstOrThrow();
-  await place(db, { [variant.id]: 2 });
+  await placeBefore0009(db, variant.id, 2);
   const before = [await schemaOf(db), await stockOf(db, 'on_hand_qty'), await historyOf(db)];
   await assert.rejects(migrateTest(url, { direction: 'down', count: 1 }), /Orders exist/);
   assert.deepEqual([await schemaOf(db), await stockOf(db, 'on_hand_qty'), await historyOf(db)], before);
@@ -112,5 +102,5 @@ test('a migration that cannot finish leaves the database exactly as it was', asy
     assert.ok(Date.now() - started < 10_000);
   });
 
-  assert.deepEqual(await migrateTest(url), ['0006_stock_reservations'], 'and then it works');
+  assert.deepEqual(await migrateTest(url, { count: 1 }), ['0006_stock_reservations'], 'and then it works');
 });

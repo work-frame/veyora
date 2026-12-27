@@ -14,7 +14,7 @@ after(() => db.destroy());
 
 test('migrations apply from empty, are idempotent, and reverse cleanly', async () => {
   const applied = await migrateTest(databaseUrl);
-  assert.deepEqual(applied, ['0001_baseline', '0002_auth', '0003_catalog', '0004_protect_stock_history', '0005_cart', '0006_stock_reservations']);
+  assert.deepEqual(applied, ['0001_baseline', '0002_auth', '0003_catalog', '0004_protect_stock_history', '0005_cart', '0006_stock_reservations', '0007_delivery', '0008_addresses', '0009_orders', '0010_order_access_and_emails', '0011_order_management']);
   assert.deepEqual(await migrateTest(databaseUrl), []);
 
   await migrateTest(databaseUrl, { direction: 'down' });

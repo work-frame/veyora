@@ -7,9 +7,13 @@ import { createSmtpMailer } from './mail/mailer.ts';
 import { createDiskImageStorage } from './modules/media/image-storage.ts';
 import { purgeExpiredCarts } from './modules/cart/cart.service.ts';
 import { purgeExpiredAuthData } from './modules/auth/auth.service.ts';
+import { purgeExpiredOrderAccess } from './modules/orders/order-access.ts';
+import { createOrderEmailSender } from './modules/orders/order-email-sender.ts';
+import { expireOverdueOrders } from './modules/orders/orders.service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const PURGE_INTERVAL_MS = 60 * 60_000;
+const ORDER_INTERVAL_MS = 60_000;
 
 const env = parseEnv(process.env);
 const logger = createLogger(env);
@@ -29,7 +33,17 @@ const server = createApp({ env, logger, db, mailer, background, images }).listen
 const purgeTimer = setInterval(() => {
   background.run('purge-expired-auth-data', () => purgeExpiredAuthData(db));
   background.run('purge-expired-carts', () => purgeExpiredCarts(db));
+  background.run('purge-expired-order-access', () => purgeExpiredOrderAccess(db));
 }, PURGE_INTERVAL_MS);
+
+const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger });
+const workOnOrders = () => {
+  // Separately, so that a slow mail server never delays the release of stock.
+  background.run('expire-orders', () => expireOverdueOrders(db, logger));
+  orderEmails.sendSoon();
+};
+workOnOrders(); // Deadlines may have passed, and emails may be waiting, since the server last ran.
+const orderTimer = setInterval(workOnOrders, ORDER_INTERVAL_MS);
 
 let shuttingDown = false;
 function shutdown(signal: string): void {
@@ -37,6 +51,8 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   logger.info({ signal }, 'Shutting down');
   clearInterval(purgeTimer);
+  clearInterval(orderTimer);
+  background.isStopping = true;
   setTimeout(() => {
     logger.error('Shutdown timed out');
     process.exit(1);

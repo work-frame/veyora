@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_FEE_KOBO } from '../modules/delivery/delivery.schemas.ts';
 
 const postgresUrl = z.string().regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgresql:// URL');
 
@@ -20,6 +21,13 @@ const envSchema = z
     MAIL_FROM: z.string().min(3),
     /** Where uploaded product images are kept. Must survive restarts and be backed up. */
     UPLOAD_DIR: z.string().min(1).default('uploads'),
+    /** Highest delivery fee an administrator may save, against typing mistakes. Not set: no such limit. */
+    DELIVERY_MAX_FEE_KOBO: z
+      .string()
+      .regex(/^\d{0,15}$/, 'must be a whole number of kobo')
+      .transform((v) => (v === '' ? undefined : Number(v)))
+      .refine((v) => v === undefined || (v > 0 && v <= MAX_FEE_KOBO), `must be from 1 to ${MAX_FEE_KOBO}`)
+      .optional(),
     SERVE_FRONTEND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   })
   .superRefine((env, ctx) => {

@@ -9,8 +9,13 @@ import {
   userResponse,
 } from '../modules/auth/auth.schemas.ts';
 
+import { addressOperations } from '../modules/addresses/addresses.operations.ts';
 import { cartOperations } from '../modules/cart/cart.operations.ts';
 import { catalogOperations } from '../modules/catalog/catalog.operations.ts';
+import { checkoutOperations } from '../modules/checkout/checkout.operations.ts';
+import { deliveryOperations } from '../modules/delivery/delivery.operations.ts';
+import { adminOrderOperations } from '../modules/orders/admin-orders.operations.ts';
+import { orderOperations } from '../modules/orders/orders.operations.ts';
 
 type Access = 'public' | 'customer' | 'admin';
 
@@ -40,6 +45,11 @@ export const OPERATIONS: Operation[] = [
   { method: 'get', path: '/admin/session', summary: 'Confirm admin access', access: 'admin', status: 200, data: z.object({ user: userResponse }) },
   ...catalogOperations,
   ...cartOperations,
+  ...addressOperations,
+  ...deliveryOperations,
+  ...checkoutOperations,
+  ...orderOperations,
+  ...adminOrderOperations,
 ];
 
 const errorEnvelope = z.object({

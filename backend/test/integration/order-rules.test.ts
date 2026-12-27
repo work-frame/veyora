@@ -192,9 +192,10 @@ test('forged, partial and contradictory changes are refused', async () => {
     // Orders
     ['a new order that is already paid', run(sql`INSERT INTO orders (payment_status) VALUES ('paid')`), /must be pending/],
     ['a new order that is already confirmed', run(sql`INSERT INTO orders (status, payment_status) VALUES ('confirmed', 'pending')`), /must be pending/],
-    ['an order without items', run(sql`INSERT INTO orders (payment_status) VALUES ('pending')`), /at least one item/],
+    ['an order without items', run(sql`INSERT INTO orders SELECT (jsonb_populate_record(o, jsonb_build_object('id', gen_random_uuid(), 'order_number', 'VYR-2612-ZZZZZZ', 'request_key', 'copy'))).*
+      FROM orders o WHERE id = ${held}`), /at least one item/],
     ['an item without a reservation', async (tx) => {
-      await sql`INSERT INTO order_items (order_id, variant_id, quantity) VALUES (${released}, ${other}, 1)`.execute(tx);
+      await sql`INSERT INTO order_items (order_id, variant_id, quantity, product_name, sku, options, unit_price_kobo) VALUES (${released}, ${other}, 1, 'Item', 'SKU', '{}', 1000)`.execute(tx);
     }, /reservations are/],
     ['only some items released', async (tx) => {
       await sql`UPDATE orders SET status = 'confirmed', payment_status = 'paid' WHERE id = ${held}`.execute(tx);

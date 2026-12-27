@@ -173,7 +173,7 @@ test('every admin operation refuses visitors and customers, and changes nothing'
   const customer = await h.signIn('shopper@example.test');
   const operations = OPERATIONS.filter((op) => op.access === 'admin');
   // An admin route missing from the documented list would escape this test.
-  const registered = adminRoutes(createAdminRouter(h.db, testImages));
+  const registered = adminRoutes(createAdminRouter(h.db, testImages, { sendDue: async () => 0, sendSoon: () => {} }));
   assert.deepEqual(operations.map((op) => `${op.method} ${op.path}`).sort(), registered.sort());
   for (const op of operations) {
     const target = op.path.includes('/variants/{id}') ? variantId : op.path.includes('categories') ? category.id : product.id;

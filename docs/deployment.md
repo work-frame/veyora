@@ -15,6 +15,16 @@ npm start
 
 **Migration 0006 needs a stop.** It renames a column, so the old version cannot run on the new schema, nor the new version on the old one. Back up, stop the API, migrate, then start the new version. It checks stock against its history first and changes nothing if they disagree. It can be undone without loss only until the first order exists.
 
+**Migrations 0007 and 0008** only add tables, so the old version keeps working on the new schema. Apply them in number order, before starting the new version. 0007 needs a brief lock on `users` and gives up after 5 seconds if it cannot get it; run it again. It can be undone only until delivery is configured.
+
+**Migration 0009** refuses to run if an order already exists, and cannot be undone once one does. The server cancels overdue unpaid orders every minute and at startup; several servers may do this at once.
+
+**Migration 0010** only adds to the schema, so the old version keeps working on it. Apply it before starting the new version, which needs it. It can be undone only until the first link, order email or request to cancel exists.
+
+**Migration 0011** is a proposal in `docs/proposals/` and is not applied anywhere. `db:migrate` and `db:migrate:prod` cannot see it there, but the current code needs it: without it, opening or changing an existing order fails, and so do retries of order emails. Do not deploy this version until 0011 is approved and moved to `backend/migrations/`. When applying it, stop the old version first. It cannot mark orders as shipped on the new schema, because it knows no carrier. It can be undone only until an administrator has managed an order.
+
+**Order emails** are sent by the server itself, at once and every minute. Watch the log for "Gave up on an order email". `SIGTERM` waits up to 10 seconds for the email being sent.
+
 The process reads real environment variables (listed in `.env.example`) and does not load `.env`. It stops cleanly on `SIGTERM`, waiting up to 10 seconds for open requests.
 
 ## Requirements

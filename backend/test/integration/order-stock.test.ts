@@ -6,7 +6,7 @@ import { AppError } from '../../src/lib/errors.ts';
 import { placeOrder, type OrderEvent } from '../../src/modules/orders/order-stock.ts';
 import { createCategory, createProduct, setUpAdmin, tshirt } from './catalog-fixtures.ts';
 import { createHarness } from './harness.ts';
-import { apply, assertStockConsistent, place, setOrder, stock } from './order-fixtures.ts';
+import { apply, assertStockConsistent, newOrder, place, setOrder, stock } from './order-fixtures.ts';
 
 const h = await createHarness('order_stock');
 after(() => h.close());
@@ -159,11 +159,8 @@ test('an order is refused as a whole if any item is short, missing or listed twi
   const before = await snapshot();
   await assert.rejects(place(db, { [plenty]: 1, [few]: 3 }), outOfStock);
   await assert.rejects(place(db, { [plenty]: 1, '00000000-0000-4000-8000-000000000000': 1 }), /no longer available/);
-  await assert.rejects(
-    db.transaction().execute((tx) =>
-      placeOrder(tx, { payOnDelivery: false, items: [{ variantId: plenty, quantity: 1 }, { variantId: plenty, quantity: 1 }] })),
-    /no longer available/,
-  );
+  const twice = await newOrder(db, [[plenty, 1], [plenty, 1]]);
+  await assert.rejects(db.transaction().execute((tx) => placeOrder(tx, twice)), /no longer available/);
   assert.equal(await snapshot(), before);
 });
 

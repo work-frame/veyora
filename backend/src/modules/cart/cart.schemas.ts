@@ -9,13 +9,13 @@ const quantity = z
   .min(1, 'Enter 1 or more.')
   .max(MAX_QUANTITY, `Enter ${MAX_QUANTITY} or less.`);
 
+const KEY_RULE = 'Idempotency-Key must be 1 to 100 letters, numbers, hyphens or underscores.';
+export const idempotencyKey = z.string(KEY_RULE).regex(/^[\w-]{1,100}$/, KEY_RULE);
+
 export const addItemBody = z.strictObject({ variantId: z.uuid('Choose a product.'), quantity: quantity.default(1) });
 export const updateItemBody = z.strictObject({ quantity });
 export const addItemHeaders = z.object({
-  'idempotency-key': z
-    .string()
-    .regex(/^[\w-]{1,100}$/, 'Idempotency-Key must be 1 to 100 letters, numbers, hyphens or underscores.')
-    .optional(),
+  'idempotency-key': idempotencyKey.optional(),
 });
 
 const itemStatus = z.enum(['available', 'insufficient_stock', 'out_of_stock', 'unavailable']);

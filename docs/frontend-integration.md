@@ -2,7 +2,7 @@
 
 **Integrated:** authentication (Phase 2). Every other page still uses mock data.
 
-**API ready to connect:** catalogue, admin products, categories and inventory (Phase 3); cart (Phase 4). **No API yet:** addresses, checkout, orders, contact, admin orders, customers and dashboard.
+**API ready to connect:** catalogue, admin products, categories and inventory (Phase 3); cart (Phase 4); delivery areas and options, delivery administration, saved addresses, quotes, orders, guest order links and admin orders (Phase 5). No order can be placed until a payment method is approved, and opening or changing an order needs migration 0011, which is not applied yet. **No API yet:** payments, contact, admin customers and dashboard.
 
 The site must now be opened through the backend (`npm run dev`, then http://localhost:4000). To preview it without one, set `authSource: 'mock'` in `js/config.js`.
 
@@ -62,7 +62,7 @@ Mock data is shared between services, so switching only some of them can mix sou
 
 `resolveAssetUrl()` needs no change: the API returns full image addresses.
 
-Checkout and order pages have their own list in `checkout-design.md`, section 21. Pages may say "Prices include VAT" and must not add it.
+Checkout and order pages have their own list in `checkout-design.md`, section 21. Pages must not add VAT; for the wording, see Delivery below.
 
 ## Phase 2 changes
 
@@ -72,3 +72,24 @@ Checkout and order pages have their own list in `checkout-design.md`, section 21
 - Failed sign-outs and failed session checks are now shown as errors.
 - `sanitizeRedirect()` accepted addresses such as `/\evil.example`, which leave the site. Fixed.
 - Demo-account notices were removed from the login, register, account and orders pages.
+
+## Delivery
+
+- The checkout page must ask for a state, then an area, then a method, and show only what `GET /delivery-areas` and `GET /delivery-options` return, including nothing. Its present methods and fees are invented.
+- Say "**Product** prices include VAT", not "Prices include VAT": whether delivery fees include it is open (D15).
+- "Nationwide delivery" and "Easy returns policy" must match what is really offered, or be changed.
+
+## Guest orders
+
+- `order.html#token=...`: send the token to `POST /orders/access`, remove it from the address bar, then show the order. The page now knows only `?id=`.
+- **New page, `cancel-order.html#token=...`**: show the result of `POST /orders/cancel-check`, and cancel only when the guest presses a button. Order emails already link to it, so it must exist before real orders.
+- A form for a lost link: order number and email.
+- Show "Cancel" only if `canCancel` is true. For a guest it calls `cancel-request` and says that an email is on its way.
+
+## Orders for administrators
+
+- `admin/order.html` must stop offering every status and the payment status. Offer only `nextStatuses`, ask for a reason and confirmation to cancel, and send `version`.
+- New on that page: dispatch details, address and email correction, revised arrangement, notes as a list, history, emails with "Send again", and "End guest access".
+- On 409 with `fieldErrors.version`, reload the order and say that it was changed.
+- `admin/orders.html`: `GET /admin/orders` is paged. Add filters for failed emails and refunds due.
+- Customer order page: show carrier, tracking number and `deliveryArrangements` beside the original terms.

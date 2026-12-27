@@ -4,6 +4,8 @@ import type { Logger } from './logger.ts';
 export class Background {
   readonly #logger: Logger;
   readonly #tasks = new Set<Promise<void>>();
+  /** Tasks that work through a list should finish the current item and leave the rest for the next start. */
+  isStopping = false;
 
   constructor(logger: Logger) {
     this.#logger = logger;

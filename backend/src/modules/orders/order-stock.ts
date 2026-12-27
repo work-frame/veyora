@@ -1,13 +1,17 @@
+import type { RawBuilder } from 'kysely';
 import { lockVariants } from '../../db/locks.ts';
 import type { Database } from '../../db/pool.ts';
-import type { CancelReason, OrderStatus, PaymentStatus, ReservationStatus, VariantRow } from '../../db/schema.ts';
+import type {
+  CancelReason, NewOrderItemRow, NewOrderRow, OrderActorKind, OrderStatus, PaymentStatus, ReservationStatus, VariantRow,
+} from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
 import { recordMovement } from '../inventory/inventory.service.ts';
+import { queueEventEmail } from './order-emails.ts';
 
 /**
  * Keeps an order and its stock in step. The states are defined in
  * docs/checkout-design.md, section 9, and the database refuses any other change.
- * Everything here must run inside runTransaction(). No endpoint uses it yet.
+ * Everything here must run inside runTransaction().
  */
 
 interface Transition {
@@ -32,9 +36,17 @@ const TRANSITIONS = {
     status: ['pending'], payment: ['unpaid'],
     to: { status: 'confirmed' }, stock: 'committed', reason: 'Order accepted',
   },
+  preparing: {
+    status: ['confirmed'], payment: ['paid', 'unpaid'],
+    to: { status: 'processing' }, stock: 'unchanged', reason: 'Order being prepared',
+  },
   dispatched: {
     status: ['processing'], payment: ['paid', 'unpaid'],
     to: { status: 'shipped' }, stock: 'fulfilled', reason: 'Order dispatched',
+  },
+  delivered: {
+    status: ['shipped'], payment: ['paid', 'unpaid', 'refunded'],
+    to: { status: 'delivered' }, stock: 'unchanged', reason: 'Order delivered',
   },
   expired: {
     status: ['pending'], payment: notPaid,
@@ -74,46 +86,68 @@ const TRANSITIONS = {
 
 export type OrderEvent = keyof typeof TRANSITIONS;
 
-interface NewOrder {
-  payOnDelivery: boolean;
+export interface NewOrder {
+  details: Omit<NewOrderRow, 'id' | 'status' | 'payment_status' | 'cancel_reason' | 'expires_at' | 'created_at' | 'updated_at'> & {
+    /** Better calculated by the database, whose clock also decides when it has passed. */
+    expires_at: Date | RawBuilder<Date> | null;
+  };
   /** Each variant at most once. */
-  items: { variantId: string; quantity: number }[];
+  items: Omit<NewOrderItemRow, 'id' | 'order_id'>[];
 }
 
 /** Creates an order and reserves its stock. Refused as a whole if anything is short. */
-export async function placeOrder(tx: Database, { payOnDelivery, items }: NewOrder): Promise<string> {
+export async function placeOrder(tx: Database, { details, items }: NewOrder): Promise<string> {
   // Before the items are added: they refer to the variants, which locks them too.
-  const variants = await lockVariants(tx, { ids: items.map((i) => i.variantId) }, 'change');
+  const variants = await lockVariants(tx, { ids: items.map((i) => i.variant_id) }, 'change');
   if (variants.length < items.length) throw new AppError('CONFLICT', 'An item is no longer available.');
   const { id } = await tx
     .insertInto('orders')
-    .values({ payment_status: payOnDelivery ? 'unpaid' : 'pending', pay_on_delivery: payOnDelivery })
+    .values({ ...details, payment_status: details.pay_on_delivery ? 'unpaid' : 'pending', cancel_reason: null })
     .returning('id')
     .executeTakeFirstOrThrow();
-  await tx.insertInto('order_items').values(items.map((i) => ({ order_id: id, variant_id: i.variantId, quantity: i.quantity }))).execute();
+  await tx.insertInto('order_items').values(items.map((i) => ({ ...i, order_id: id }))).execute();
   await reserve(tx, id, variants, 'held', 'Order placed', null);
+  await tx
+    .insertInto('order_events')
+    .values({ order_id: id, kind: 'placed', actor_kind: details.user_id ? 'customer' : 'guest', actor_user_id: details.user_id ?? null })
+    .execute();
   return id;
 }
 
 /**
  * Moves an order on, together with its stock. Returns false, having changed
  * nothing, if the order is not where the event expects it. That makes repeated
- * and competing events safe: the first one wins.
+ * and competing events safe: the first one wins. `actorId` is the person who
+ * did it, or null for a guest and for the system. `note` replaces the usual
+ * reason in the order's history.
  */
-export async function applyToOrder(tx: Database, orderId: string, event: OrderEvent, actorId: string | null): Promise<boolean> {
+export async function applyToOrder(tx: Database, orderId: string, event: OrderEvent, actorId: string | null, note?: string): Promise<boolean> {
   const { status, payment, cancelledAs, to, stock, reason }: Transition = TRANSITIONS[event];
   const order = await tx.selectFrom('orders').selectAll().where('id', '=', orderId).forUpdate().executeTakeFirst();
   if (!order) throw new AppError('NOT_FOUND', 'Order not found.');
   if (!status.includes(order.status) || !payment.includes(order.payment_status)) return false;
   if (cancelledAs && order.cancel_reason !== cancelledAs) return false;
 
+  const byCustomer = event === 'cancelledByCustomer';
+  const administratorId = byCustomer ? null : actorId; // The stock history names administrators only.
+  const actor_kind: OrderActorKind = byCustomer ? (actorId ? 'customer' : 'guest') : actorId ? 'administrator' : 'system';
   await tx.updateTable('orders').set(to).where('id', '=', orderId).execute();
+  const changes = [
+    { kind: 'status' as const, from_value: order.status, to_value: to.status },
+    { kind: 'payment' as const, from_value: order.payment_status, to_value: to.payment_status },
+  ].flatMap((c) => (c.to_value && c.to_value !== c.from_value ? [{ ...c, order_id: orderId, note: note ?? reason, actor_kind, actor_user_id: actorId }] : []));
+  const events = await tx.insertInto('order_events').values(changes).returning(['id', 'to_value']).execute();
+  const cancelled = events.find((e) => e.to_value === 'cancelled');
+  // A refund made on the provider's website will have its own email (Phase 6).
+  if (cancelled && to.cancel_reason !== 'provider_refund') await queueEventEmail(tx, orderId, 'order_cancelled', cancelled.id);
+  const shipped = events.find((e) => e.to_value === 'shipped');
+  if (shipped) await queueEventEmail(tx, orderId, 'order_shipped', shipped.id);
   if (stock === 'reserve again') {
     const items = await tx.selectFrom('order_items').select('variant_id').where('order_id', '=', orderId).execute();
     const variants = await lockVariants(tx, { ids: items.map((i) => i.variant_id) }, 'change');
-    await reserve(tx, orderId, variants, 'committed', reason, actorId);
+    await reserve(tx, orderId, variants, 'committed', reason, administratorId);
   } else if (stock !== 'unchanged') {
-    await settle(tx, orderId, stock, reason, actorId);
+    await settle(tx, orderId, stock, reason, administratorId);
   }
   return true;
 }

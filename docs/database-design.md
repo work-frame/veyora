@@ -1,6 +1,6 @@
 # Veyora Database Design
 
-Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history` and `0005_cart` (carts) are implemented. Everything else is a **proposal**.
+Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders` and `0010_order_access_and_emails` are implemented and applied to the local development database. `0011_order_management` is written and tested but **not applied**. Everything else is a **proposal**.
 
 ## Conventions
 
@@ -11,7 +11,7 @@ Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_a
 
 ## Identity
 
-Implemented in `0002_auth`, except `addresses`.
+Implemented in `0002_auth`, and `addresses` in `0008_addresses`.
 
 | Table | Key columns | Rules |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Implemented in `0002_auth`, except `addresses`.
 | `sessions` | `token_hash`, `user_id`, `expires_at`, `last_seen_at` | Only the SHA-256 hash is stored. Cascades with the user. |
 | `password_reset_tokens` | `token_hash`, `user_id`, `expires_at`, `used_at` | Single use. Cascades with the user. |
 | `rate_limits` | `key` (hashed), `count`, `expires_at` | Fixed-window counters. `UNLOGGED`: losing them in a crash is harmless. |
-| `addresses` (proposed, Phase 5) | `user_id`, `label`, `recipient_name`, `phone`, `street`, `landmark`, `city`, `state`, `is_default` | Partial unique index: one default per user |
+| `addresses` (0008) | `user_id`, `label`, `recipient_name`, `phone`, `street`, `landmark`, `city`, `state`, `is_default` | Partial unique index: at most one default per user. Cascades with the user. The service keeps exactly one default and at most 20 addresses, locking the user's row (`FOR NO KEY UPDATE`) first. |
 
 There is no separate customer-profile table: the only profile fields are name and phone.
 
@@ -95,25 +95,46 @@ Implemented in `0005_cart`. The rules behind it are in `backend-architecture.md`
 - Archiving a product or deactivating a variant leaves cart rows in place; they are reported as unavailable. If a variant is ever deleted, its cart rows go with it, so a cart never points at something missing and never blocks an admin.
 - Deleting a user deletes their cart.
 
-## Delivery, orders and reservations (proposed, Phase 5)
+## Delivery, orders and reservations (Phase 5)
 
 Behaviour is described in `checkout-design.md`. Migrations are split, so that each checkpoint adds only what it can test.
 
-**Migration 0006, stock and reservations.** Applied to the development database on 2026-12-27. It contains the change to `product_variants`, `stock_reservations`, the stock history changes, and only these columns: `orders` (`status`, `payment_status`, `pay_on_delivery`, `cancel_reason`) and `order_items` (`order_id`, `variant_id`, `quantity`). The rest of this table follows in later migrations, before anyone can place an order.
+**Migration 0006, stock and reservations.** Applied to the development database on 2026-12-27. It contains the change to `product_variants`, `stock_reservations`, the stock history changes, and only these columns: `orders` (`status`, `payment_status`, `pay_on_delivery`, `cancel_reason`) and `order_items` (`order_id`, `variant_id`, `quantity`). The rest follows in later migrations.
+
+**Migration 0009, orders.** Applied to the development database on 2026-12-27. It adds the customer, address, delivery copy, prices, deadline and request key to `orders`, the product copy to `order_items`, and `order_events`.
+
+**Migration 0010, guest access and emails.** Applied to the development database on 2026-12-27. It adds `order_access` and `order_emails`, and the event `cancel_requested`. Triggers refuse links for account orders and cancellation links for orders that are paid or not pending, refuse changes to a token, and delete cancellation links when an order moves on. Existing orders are not touched. It can be undone only until the first link, order email or request to cancel exists.
+
+**Migration 0011, order management.** Written and tested in `proposals/0011_order_management.sql`, but **not applied**.
+
+| Added | Why |
+| --- | --- |
+| `orders.carrier_name`, `tracking_number`, and a CHECK that dispatched orders have both | D5e |
+| `orders.version`, raised by trigger | Nobody acts on an order that has changed since they looked |
+| Indexes on `created_at` and on `(status, created_at)` | The administrators' list |
+| `keep_order_terms()` replaced | Permits only the approved corrections: address and phone before dispatch, and a guest's email. Prices, fee, delivery terms, name and state stay fixed. |
+| `order_events.details` and seven kinds of event, each with its CHECKs | Old and new values, reasons, and the parts of a revised arrangement (D22, D28) |
+| Trigger `orders_correction_recorded`, checked when a transaction is saved | An address, email or dispatch detail cannot change without its history entry |
+| `order_emails.attempts_before`, two kinds, and an index on failed emails | Sending again with new attempts; the "shipped" and "delivery changed" emails |
+
+Existing orders are not touched. It refuses to run if a dispatched order without a carrier exists. It can be undone only until an administrator has managed an order.
 
 | Table | Key columns | Rules |
 | --- | --- | --- |
-| `delivery_states` | `state`, `is_active` | The 37 names, all inactive at first |
-| `delivery_methods` | `name`, `description`, `sort_order`, `is_active` | Deactivated, never deleted. Starts empty. |
-| `delivery_rates` | `method_id`, `state`, `fee_kobo`, `min_days`, `max_days`, `is_active` | Unique per method and state; fee 0 or more. Starts empty. |
-| `delivery_changes` | `entity`, `old_value`, `new_value`, `actor_user_id` | Append-only, by trigger |
+| `delivery_states` (0007) | `state`, `is_active` | The 37 names, all inactive at first |
+| `delivery_areas` (0007) | `state`, `name`, `covers`, `is_statewide`, `terms_version`, `change_note`, `is_active` | Unique name per state; at most one statewide area per state. Starts empty. |
+| `delivery_methods` (0007) | `name`, `description`, `sort_order`, `terms_version`, `change_note`, `is_active` | Unique name. Starts empty. |
+| `delivery_rates` (0007) | `area_id`, `method_id`, `fee_kobo`, `min_days`, `max_days`, `terms_version`, `coverage_note`, `is_active` | One per area and method; fee 0 to 100,000,000,000 kobo; 1 to 365 days. Starts empty. |
+| `delivery_changes` (0007) | `entity`, `state`, `area_id`, `method_id`, `version`, `change_type`, `change_note`, `old_value`, `new_value`, `actor_user_id` | Written by trigger. Append-only. |
 | `product_variants` (change) | `stock_qty` renamed `on_hand_qty`; new `reserved_qty`; `available_qty` generated | CHECK: `0 <= reserved_qty <= on_hand_qty` |
-| `orders` | `order_number`, `user_id` (null for guests), contact fields, `shipping_address jsonb`, `status`, `payment_status`, `payment_method`, `delivery_method_id`, copies of delivery name, fee and days, `carrier_name`, `tracking_number`, `subtotal_kobo`, `total_kobo`, notes, `request_key_hash`, `expires_at`, `cancel_reason` | Unique order number and request key. CHECK: total adds up; `shipped` and `delivered` need carrier and tracking number. Triggers: amounts and delivery copy cannot change; only permitted status changes. |
-| `order_items` | `order_id`, `variant_id`, copies of SKU, name, options, image and unit price, `quantity`, `line_total_kobo` | CHECK: line total = price x quantity. Cannot be changed. |
-| `stock_reservations` | `order_item_id`, `variant_id`, `quantity`, `status` | At most one not released per order item. Trigger: only permitted changes. |
-| `order_events` | `order_id`, `kind`, `from_value`, `to_value`, `note`, `actor_user_id` | Append-only |
-| `order_access` | `order_id`, `token_hash`, `kind`, `expires_at`, `first_used_at` | View link 30 days, view cookie 24 hours, cancellation link 30 minutes and once. Hashes only. |
-| `order_emails` | `order_id`, `kind`, `status`, `attempts`, `next_attempt_at` | Saved with the order; holds no token |
+| `orders` (0006, 0009, 0011) | `order_number`; `user_id` or `guest_token_hash`; `request_key`, `request_hash`; `customer_*`; `shipping_street`, `shipping_landmark`, `shipping_city`; `delivery_*` (state, area, method, days, terms versions, fee); `payment_method`, `expires_at`; `subtotal_kobo`, `total_kobo`; `status`, `payment_status`, `cancel_reason` | Exactly one owner. Unique order number, and unique request key per owner. CHECK: the total adds up; a prepaid order has a deadline. Triggers: the subtotal equals the items; after placing, only the three state columns change, and only as permitted; 0011 adds dispatch details and the approved corrections. The address's state is `delivery_state`, stored once. `carrier_name`, `tracking_number`, `version`. |
+| `order_items` (0006, 0009) | `order_id`, `variant_id`, `quantity`, copies of `product_name`, `sku`, `options`, image and `unit_price_kobo`; `line_total_kobo` generated | Cannot be changed |
+| `stock_reservations` (0006) | `order_item_id`, `variant_id`, `quantity`, `status` | At most one not released per order item. Trigger: only permitted changes. |
+| `order_events` (0009 to 0011) | `order_id`, `kind`, `from_value`, `to_value`, `note`, `details`, `actor_kind`, `actor_user_id` | Append-only. Placed once. Customers and administrators are named; guests and the system are not. |
+| `order_access` (0010) | `order_id`, `token_hash`, `kind`, `expires_at`, `first_used_at` | View link 30 days, view cookie 24 hours, cancellation link 30 minutes and once. Hashes only. |
+| `order_emails` (0010) | `order_id`, `kind`, `event_id`, `status` (due, sent, failed, skipped), `attempts`, `next_attempt_at`, `last_error` | Saved in the transaction of the event that causes it; at most one per event. Holds no token, text or address. |
+
+The first four delivery tables also have `version`, which the database raises with every change, and `updated_by`. Triggers refuse deletion, write the history, raise the terms versions of fees, and renew a statewide area's terms when a named area beside it is switched on or off or materially changed. Columns, rules and reasons: `delivery-design.md`, sections 10, 11 and 19.
 
 `inventory_movements` gains `reserved_delta`, `reserved_before`, `reserved_after`, `reservation_id` and the kinds `order_reserved`, `order_released` and `sale`. Existing columns keep meaning on hand, and existing rows are not rewritten. A CHECK for each kind replaces `delta <> 0`, and the administrator becomes optional for the first two new kinds only. Partial unique indexes allow each reservation one opening movement and one closing movement (`order_released` or `sale`), so stock cannot be returned twice.
 
@@ -149,4 +170,4 @@ Refunds follow section 9 of `checkout-design.md`, and late payments section 10.
 
 In place: `products (category_id)`, `products (status, created_at desc)`, `inventory_movements (variant_id, created_at desc)`, `(created_at desc)` and `(actor_user_id)`, `sessions (user_id)`, `carts (expires_at)` for guests, `cart_items (variant_id)`. A product's variants are found through the unique constraint on `(product_id, options_key)`.
 
-Proposed: `orders (user_id, created_at desc)`, `orders (status, created_at desc)`, `orders (expires_at)` for pending orders, `stock_reservations (variant_id)` for those not released. Search starts with `ILIKE`; add a trigram index when the catalogue is large enough to need it.
+In 0009: `orders (user_id, created_at desc)`, `orders (customer_email, created_at desc)` for guests, `orders (expires_at)` for pending orders, and the delivery links. In 0011: `orders (created_at desc)`, `orders (status, created_at desc)` and failed `order_emails`. Search starts with `ILIKE`; add a trigram index when the catalogue is large enough to need it.
