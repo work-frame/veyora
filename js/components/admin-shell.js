@@ -2,7 +2,7 @@
  * Shared Admin Dashboard Shell (Sidebar, Topbar, Mobile Drawer & Mock Warning Banner)
  *
  * Uses the exact same Veyora brand tokens & component system as the storefront.
- * Note: Real admin access control MUST be enforced server-side via Supabase RLS.
+ * The access check here only decides what to show. The API enforces admin access itself.
  */
 
 import { CONFIG } from '../config.js';
@@ -10,6 +10,7 @@ import { el, replaceContent } from '../core/dom.js';
 import { icon } from './icons.js';
 import { openDrawer } from './drawer.js';
 import { showToast } from './toast.js';
+import { createErrorState } from './states.js';
 import { authService } from '../services/auth.service.js';
 import { initMotion } from './motion.js';
 
@@ -37,14 +38,51 @@ function buildNavItems(activeSection) {
   );
 }
 
+/** Keeps the page hidden until the server confirms this is an admin. */
+async function enforceAdminAccess(basePath) {
+  const layout = document.querySelector('.admin-layout');
+  if (!layout) return;
+  layout.style.visibility = 'hidden';
+
+  const res = await authService.requireAdmin();
+  if (res.ok) {
+    layout.style.visibility = '';
+    return;
+  }
+  if (res.error?.code === 'UNAUTHENTICATED') {
+    const page = window.location.pathname.split('/').pop() || 'index.html';
+    const next = `./admin/${page}${window.location.search}`;
+    window.location.replace(`${basePath}login.html?next=${encodeURIComponent(next)}`);
+    return;
+  }
+  const forbidden = res.error?.code === 'FORBIDDEN';
+  layout.replaceWith(
+    el(
+      'main',
+      { className: 'admin-content' },
+      createErrorState({
+        title: forbidden ? 'Admin access required' : 'Unable to open the dashboard',
+        message: res.error?.message,
+        onRetry: forbidden ? null : () => window.location.reload(),
+      }),
+      el('p', { style: { textAlign: 'center' } }, el('a', { href: `${basePath}index.html`, className: 'text-link' }, 'Back to the store'))
+    )
+  );
+}
+
 export function initAdminShell({ activeSection = 'overview', pageTitle = 'Dashboard Overview', headerActions = null } = {}) {
   const sidebarMount = document.getElementById('admin-sidebar-mount');
   const topbarMount = document.getElementById('admin-topbar-mount');
   const basePath = CONFIG.getBasePath();
+  enforceAdminAccess(basePath);
 
   const handleSignOut = async () => {
-    await authService.signOut();
-    showToast('Signed out of preview session.', 'info');
+    const res = await authService.signOut();
+    if (!res.ok) {
+      showToast(res.error?.message || 'Could not sign out.', 'error');
+      return;
+    }
+    showToast('Signed out.', 'info');
     window.setTimeout(() => {
       window.location.href = `${basePath}index.html`;
     }, 350);
@@ -133,7 +171,7 @@ export function initAdminShell({ activeSection = 'overview', pageTitle = 'Dashbo
             'div',
             { className: 'admin-mock-banner', role: 'status' },
             icon('info', { size: 15 }),
-            el('span', {}, 'Development preview mode — KPI figures, products, orders, and customers use local mock data, not live Supabase records.')
+            el('span', {}, 'Development preview mode — KPI figures, products, orders, and customers use local mock data, not live records.')
           )
         : null;
 

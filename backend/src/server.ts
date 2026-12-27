@@ -1,0 +1,52 @@
+import { createApp } from './app.ts';
+import { parseEnv } from './config/env.ts';
+import { createDatabase } from './db/pool.ts';
+import { Background } from './lib/background.ts';
+import { createLogger } from './lib/logger.ts';
+import { createSmtpMailer } from './mail/mailer.ts';
+import { createDiskImageStorage } from './modules/media/image-storage.ts';
+import { purgeExpiredCarts } from './modules/cart/cart.service.ts';
+import { purgeExpiredAuthData } from './modules/auth/auth.service.ts';
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+const PURGE_INTERVAL_MS = 60 * 60_000;
+
+const env = parseEnv(process.env);
+const logger = createLogger(env);
+const db = createDatabase(env, logger);
+const background = new Background(logger);
+const mailer = createSmtpMailer(env);
+const images = createDiskImageStorage(env.UPLOAD_DIR, env.PUBLIC_ORIGIN);
+
+const server = createApp({ env, logger, db, mailer, background, images }).listen(env.PORT, env.HOST, (err) => {
+  if (err) {
+    logger.fatal({ err }, 'Could not start server');
+    process.exit(1);
+  }
+  logger.info({ address: server.address() }, 'Veyora API listening');
+});
+
+const purgeTimer = setInterval(() => {
+  background.run('purge-expired-auth-data', () => purgeExpiredAuthData(db));
+  background.run('purge-expired-carts', () => purgeExpiredCarts(db));
+}, PURGE_INTERVAL_MS);
+
+let shuttingDown = false;
+function shutdown(signal: string): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info({ signal }, 'Shutting down');
+  clearInterval(purgeTimer);
+  setTimeout(() => {
+    logger.error('Shutdown timed out');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+  // Lets in-flight requests and emails finish before the pool goes away.
+  server.close(async () => {
+    await background.idle();
+    await db.destroy();
+    logger.info('Shutdown complete');
+  });
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

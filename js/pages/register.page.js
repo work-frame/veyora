@@ -1,5 +1,5 @@
 /**
- * Registration Page Controller (Mock Preview Auth)
+ * Registration Page Controller
  */
 
 import { initHeader } from '../components/header.js';
@@ -61,6 +61,15 @@ async function boot() {
     }
 
     alertEl.hidden = true;
+    // The API confirms the email address first; only the mock signs in straight away.
+    if (res.data.message) {
+      const successEl = document.getElementById('register-success');
+      form.hidden = true;
+      successEl.hidden = false;
+      replaceContent(successEl, res.data.message);
+      successEl.focus();
+      return;
+    }
     showToast(`Welcome, ${res.data.fullName} (preview account created).`, 'success');
     window.location.href = './account.html';
   });

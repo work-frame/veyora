@@ -5,7 +5,7 @@
 import { NIGERIAN_STATES } from '../config.js';
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
-import { createEmptyState } from '../components/states.js';
+import { createEmptyState, createErrorState } from '../components/states.js';
 import { openModal, confirmDialog } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
@@ -98,7 +98,11 @@ async function renderAccount() {
   if (!root) return;
 
   const userRes = await authService.getCurrentUser();
-  const user = userRes.ok ? userRes.data : null;
+  if (!userRes.ok) {
+    replaceContent(root, createErrorState({ message: userRes.error?.message, onRetry: renderAccount }));
+    return;
+  }
+  const user = userRes.data;
 
   if (!user) {
     replaceContent(
@@ -106,7 +110,7 @@ async function renderAccount() {
       createEmptyState({
         iconName: 'user',
         title: 'Sign in to view your account',
-        message: 'Sign in with demo@veyora.example (preview mode) or create a local preview account to manage profile, addresses, and orders.',
+        message: 'Sign in or create an account to manage your profile, addresses, and orders.',
         actionLabel: 'Sign In',
         actionHref: './login.html?next=./account.html',
       })
@@ -141,7 +145,7 @@ async function renderAccount() {
         renderAccount();
       },
     },
-    el('div', { className: 'cluster', style: { justifyContent: 'space-between' } }, el('h2', { className: 'h3' }, 'Profile Details'), el('span', { className: 'badge badge--brand' }, 'Demo Preview')),
+    el('div', { className: 'cluster', style: { justifyContent: 'space-between' } }, el('h2', { className: 'h3' }, 'Profile Details')),
     el('div', { className: 'field' }, el('label', { for: 'acc-name', className: 'field__label' }, 'Full Name'), nameInput),
     el('div', { className: 'field' }, el('label', { for: 'acc-email', className: 'field__label' }, 'Email Address'), emailInput, el('p', { className: 'field__hint' }, 'Email changes require backend verification.')),
     el('div', { className: 'field' }, el('label', { for: 'acc-phone', className: 'field__label' }, 'Phone Number'), phoneInput),
@@ -257,7 +261,11 @@ async function renderAccount() {
   );
 
   const onSignOut = async () => {
-    await authService.signOut();
+    const res = await authService.signOut();
+    if (!res.ok) {
+      showToast(res.error?.message || 'Could not sign out.', 'error');
+      return;
+    }
     showToast('Signed out.', 'info');
     window.location.href = './index.html';
   };

@@ -1,0 +1,29 @@
+# Local development only. Not a production deployment file.
+name: veyora
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: veyora
+      POSTGRES_PASSWORD: veyora_local_only
+      POSTGRES_DB: veyora
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U veyora -d veyora"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1026:1025"
+      - "127.0.0.1:8026:8025"
+
+volumes:
+  pgdata:

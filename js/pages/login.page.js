@@ -1,5 +1,5 @@
 /**
- * Login Page Controller (Mock Preview Auth)
+ * Login Page Controller
  */
 
 import { initHeader } from '../components/header.js';
@@ -23,13 +23,13 @@ async function boot() {
   });
 
   document.getElementById('forgot-password-btn')?.addEventListener('click', () => {
-    const emailField = el('input', { type: 'email', className: 'input', placeholder: 'you@example.com' });
+    const emailField = el('input', { type: 'email', className: 'input', placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Account email' });
     const modal = openModal({
-      title: 'Reset Password (Preview)',
+      title: 'Reset Password',
       body: el(
         'div',
         { className: 'stack', style: { '--stack-gap': '0.75rem' } },
-        el('p', {}, 'Enter your account email. In production, Supabase Auth will send a reset link.'),
+        el('p', {}, 'Enter your account email and we will send you a reset link.'),
         emailField
       ),
       footer: [
@@ -92,7 +92,7 @@ async function boot() {
     }
 
     alertEl.hidden = true;
-    showToast(`Signed in as ${res.data.fullName} (preview).`, 'success');
+    showToast(`Signed in as ${res.data.fullName}.`, 'success');
     const next = sanitizeRedirect(getQueryParam('next', ''), './account.html');
     window.location.href = next;
   });

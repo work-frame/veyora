@@ -1,0 +1,70 @@
+import express, { Router, type Express } from 'express';
+import helmet from 'helmet';
+import type { Env } from './config/env.ts';
+import type { Database } from './db/pool.ts';
+import { createErrorHandler, notFoundHandler } from './http/error-handler.ts';
+import { createFrontendRouter } from './http/frontend.ts';
+import { buildOpenApiDocument } from './http/openapi.ts';
+import { requireSameOrigin } from './http/origin-check.ts';
+import { createRequestLogger } from './http/request-logger.ts';
+import type { Background } from './lib/background.ts';
+import type { Logger } from './lib/logger.ts';
+import type { Mailer } from './mail/mailer.ts';
+import { createAdminRouter } from './modules/admin.routes.ts';
+import { loadSession } from './modules/auth/auth.guards.ts';
+import { createCartRouter } from './modules/cart/cart.routes.ts';
+import { createCatalogRouter } from './modules/catalog/catalog.routes.ts';
+import { createAuthRouter } from './modules/auth/auth.routes.ts';
+import { SessionCookie } from './modules/auth/sessions.ts';
+import type { ImageStorage } from './modules/media/image-storage.ts';
+import { createMediaRouter } from './modules/media/media.routes.ts';
+import { createHealthRouter } from './modules/health/health.routes.ts';
+
+export interface AppDependencies {
+  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR'>;
+  logger: Logger;
+  db: Database;
+  mailer: Mailer;
+  background: Background;
+  images: ImageStorage;
+}
+
+export function createApp({ env, logger, db, mailer, background, images }: AppDependencies): Express {
+  const app = express();
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
+
+  // Before helmet, whose API-oriented CSP would block the storefront's images.
+  if (env.SERVE_FRONTEND) app.use(createFrontendRouter());
+
+  app.use(createRequestLogger(logger));
+  app.use(helmet());
+  app.use('/media', createMediaRouter(env.UPLOAD_DIR));
+  // API responses may be personal; individual routes can opt in to caching.
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  app.use('/health', createHealthRouter(db, logger));
+
+  // The payment webhook (Phase 6) has no Origin and needs the raw body, so it
+  // must be mounted on the app above this router, not inside it.
+  const cookie = new SessionCookie(env.PUBLIC_ORIGIN);
+  const api = Router();
+  api.use(requireSameOrigin(env.PUBLIC_ORIGIN));
+  api.use(express.json({ limit: '100kb' }));
+  api.use(loadSession(db, cookie));
+  if (env.NODE_ENV !== 'production') {
+    const document = buildOpenApiDocument();
+    api.get('/openapi.json', (_req, res) => void res.json(document));
+  }
+  api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN }, cookie));
+  api.use(createCatalogRouter(db, images));
+  api.use(createCartRouter(db, images, env.PUBLIC_ORIGIN));
+  api.use('/admin', createAdminRouter(db, images));
+  app.use('/api/v1', api);
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+  return app;
+}

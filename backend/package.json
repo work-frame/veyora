@@ -1,0 +1,45 @@
+{
+  "name": "veyora-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Veyora commerce API (modular monolith)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:up": "docker compose up -d --wait",
+    "db:stop": "docker compose stop",
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate-cli.ts",
+    "db:migrate:prod": "node dist/db/migrate-cli.js",
+    "test:unit": "node --test 'test/unit/**/*.test.ts'",
+    "test:integration": "node --env-file-if-exists=.env --test 'test/integration/**/*.test.ts'",
+    "test": "npm run test:unit && npm run test:integration",
+    "admin:create": "node --env-file-if-exists=.env src/cli/create-admin.ts",
+    "admin:create:prod": "node dist/cli/create-admin.js",
+    "db:seed": "node --env-file-if-exists=.env src/cli/seed-dev.ts"
+  },
+  "dependencies": {
+    "argon2": "^0.45.3",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "kysely": "^0.29.10",
+    "node-pg-migrate": "^9.0.1",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}

@@ -4,7 +4,7 @@
 
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
-import { createEmptyState } from '../components/states.js';
+import { createEmptyState, createErrorState } from '../components/states.js';
 import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
 import { authService } from '../services/auth.service.js';
@@ -27,7 +27,11 @@ async function renderOrders() {
   if (!root) return;
 
   const userRes = await authService.getCurrentUser();
-  const user = userRes.ok ? userRes.data : null;
+  if (!userRes.ok) {
+    replaceContent(root, createErrorState({ message: userRes.error?.message, onRetry: renderOrders }));
+    return;
+  }
+  const user = userRes.data;
 
   if (!user) {
     replaceContent(
@@ -35,7 +39,7 @@ async function renderOrders() {
       createEmptyState({
         iconName: 'clipboard',
         title: 'Sign in to view your orders',
-        message: 'Try demo@veyora.example (preview mode) to see sample orders, or place a preview order at checkout.',
+        message: 'Your order history and delivery updates appear here once you sign in.',
         actionLabel: 'Sign In',
         actionHref: './login.html?next=./orders.html',
       })
@@ -47,7 +51,11 @@ async function renderOrders() {
   const orders = res.ok ? res.data.items : [];
 
   const onSignOut = async () => {
-    await authService.signOut();
+    const signOutRes = await authService.signOut();
+    if (!signOutRes.ok) {
+      showToast(signOutRes.error?.message || 'Could not sign out.', 'error');
+      return;
+    }
     showToast('Signed out.', 'info');
     window.location.href = './index.html';
   };

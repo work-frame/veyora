@@ -30,7 +30,10 @@ export function buildUrl(path, params = {}) {
 export function sanitizeRedirect(target, fallback = './index.html') {
   if (!target || typeof target !== 'string') return fallback;
   const trimmed = target.trim();
-  if (trimmed.startsWith('//') || trimmed.includes('://') || trimmed.toLowerCase().startsWith('javascript:')) {
+  // Resolve it the way the browser will: "/\\evil.com" and "/<tab>/evil.com" both leave the site.
+  try {
+    if (new URL(trimmed, window.location.href).origin !== window.location.origin) return fallback;
+  } catch {
     return fallback;
   }
   if (!trimmed.startsWith('/') && !trimmed.startsWith('./') && !/^[a-zA-Z0-9_-]+\.html/.test(trimmed)) {

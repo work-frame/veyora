@@ -9,8 +9,12 @@ export const CONFIG = Object.freeze({
   appName: 'Veyora',
   tagline: 'Everything You Need. All in One Place.',
 
-  // TEMP DEFAULT: Switch to 'supabase' only after Claude Code delivers adapters in js/adapters/supabase/
+  // Catalogue, cart, orders and admin data still use the mock store (see docs/frontend-integration.md).
   dataSource: 'mock',
+
+  // 'api' = real accounts through the backend. 'mock' = preview without a backend.
+  authSource: 'api',
+  apiBaseUrl: '/api/v1',
 
   // TEMP DEFAULT: Integer kobo in data contracts; whole Naira display when kobo remainder is 0.
   currency: 'NGN',
