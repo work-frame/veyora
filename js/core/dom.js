@@ -120,6 +120,17 @@ export function imageErrorHandler(label = 'Image unavailable') {
   };
 }
 
+/** An image, or the same neutral state at once if there is none. `attrs` are those of the img. */
+export function imageOrFallback(url, label, attrs) {
+  if (!url) return el('span', { className: 'image-fallback', role: 'img', 'aria-label': `${label} has no image` }, 'No image');
+  return el('img', { alt: label, onError: imageErrorHandler(`${label} image unavailable`), ...attrs });
+}
+
+/** "Small, Black", or an empty string for a product without options. */
+export function formatOptions(options) {
+  return Object.values(options || {}).join(', ');
+}
+
 /**
  * Format an integer kobo amount as Nigerian Naira.
  * TEMP DEFAULT: Whole Naira when kobo % 100 === 0 (e.g., ₦15,000); two decimals otherwise.

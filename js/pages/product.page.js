@@ -10,7 +10,7 @@ import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
 import { catalogService } from '../services/catalog.service.js';
 import { cartService } from '../services/cart.service.js';
-import { el, replaceContent, formatNaira, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler } from '../core/dom.js';
+import { el, replaceContent, formatNaira, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler, imageOrFallback } from '../core/dom.js';
 import { getQueryParam } from '../core/url.js';
 
 function renderBreadcrumbs(product) {
@@ -37,9 +37,11 @@ function renderBreadcrumbs(product) {
 }
 
 function renderGallery(product) {
-  const images = product.images?.length
-    ? product.images
-    : [{ id: 'fallback', url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1000&q=82', alt: product.name }];
+  const images = product.images || [];
+  if (images.length === 0) {
+    const element = el('div', { className: 'pdp-gallery' }, el('div', { className: 'pdp-gallery__main' }, imageOrFallback('', product.name)));
+    return { element, showImage: () => {} };
+  }
 
   let activeIdx = 0;
 
@@ -57,6 +59,8 @@ function renderGallery(product) {
   const thumbButtons = [];
   const selectImage = (idx) => {
     activeIdx = (idx + images.length) % images.length;
+    // Both, because a browser prefers the srcset and would keep showing the first image.
+    mainImg.srcset = responsiveImageSrcSet(images[activeIdx].url, [640, 1000, 1400]);
     mainImg.src = resolveAssetUrl(images[activeIdx].url);
     mainImg.alt = images[activeIdx].alt || product.name;
     thumbButtons.forEach((btn, i) => btn.setAttribute('aria-pressed', i === activeIdx ? 'true' : 'false'));
@@ -106,60 +110,144 @@ function renderGallery(product) {
         )
       : null;
 
-  return el(
+  const element = el(
     'div',
     { className: 'pdp-gallery' },
     el('div', { className: 'pdp-gallery__main' }, mainImg),
     thumbsRow
   );
+  const showImage = (id) => {
+    const index = images.findIndex((image) => image.id === id);
+    if (index >= 0) selectImage(index);
+  };
+  return { element, showImage };
 }
 
-function renderInfo(product) {
-  const isOut = product.stockQty <= 0;
-  const isLow = !isOut && product.stockQty <= product.lowStockThreshold;
-  const hasDiscount = typeof product.compareAtPriceKobo === 'number' && product.compareAtPriceKobo > product.priceKobo;
+/** Buttons for each size, colour and so on. Calls `onChange` with the chosen values. */
+function createOptionPicker(product, onChange) {
+  const chosen = {};
+  const buttons = [];
+  /** Whether any variant has this value together with what is chosen for the other options. */
+  const isOffered = (name, value) =>
+    product.variants.some((v) => v.options[name] === value && Object.entries(chosen).every(([n, c]) => n === name || v.options[n] === c));
 
-  const stockBadge = isOut
-    ? el('span', { className: 'badge badge--danger' }, 'Out of Stock')
-    : isLow
-      ? el('span', { className: 'badge badge--warning' }, `Low Stock — Only ${product.stockQty} left`)
-      : el('span', { className: 'badge badge--success' }, `In Stock (${product.stockQty} available)`);
-
-  let qty = 1;
-  const maxQty = Math.max(1, product.stockQty);
-  const qtyVal = el('span', { className: 'qty-stepper__value', 'aria-live': 'polite' }, '1');
-  const decBtn = el('button', { type: 'button', className: 'qty-stepper__btn', 'aria-label': 'Decrease quantity', disabled: true }, '−');
-  const incBtn = el('button', { type: 'button', className: 'qty-stepper__btn', 'aria-label': 'Increase quantity', disabled: isOut || maxQty <= 1 }, '+');
-
-  const syncStepper = () => {
-    qtyVal.textContent = String(qty);
-    decBtn.disabled = isOut || qty <= 1;
-    incBtn.disabled = isOut || qty >= maxQty;
+  const sync = () => {
+    for (const { button, name, value } of buttons) {
+      button.setAttribute('aria-pressed', String(chosen[name] === value));
+      button.disabled = !isOffered(name, value);
+    }
   };
-  decBtn.addEventListener('click', () => { qty = Math.max(1, qty - 1); syncStepper(); });
-  incBtn.addEventListener('click', () => { qty = Math.min(maxQty, qty + 1); syncStepper(); });
 
-  const addBtn = el(
-    'button',
-    {
-      type: 'button',
-      className: 'btn btn--primary btn--lg',
-      disabled: isOut,
-      onClick: async () => {
-        addBtn.classList.add('is-loading');
-        addBtn.disabled = true;
-        const res = await cartService.addItem(product.id, qty);
-        addBtn.classList.remove('is-loading');
-        addBtn.disabled = isOut;
-        if (res.ok) {
-          showToast(`Added ${qty} × "${product.name}" to your cart.`, 'success');
-        } else {
-          showToast(res.error?.message || 'Could not add item.', 'error');
-        }
-      },
-    },
-    isOut ? 'Out of Stock' : [icon('cart', { size: 18 }), 'Add to Cart']
+  const picker = product.options.map((option) =>
+    el(
+      'div',
+      { className: 'pdp-option', role: 'group', 'aria-label': option.name },
+      el('span', { className: 'field__label' }, option.name),
+      el(
+        'div',
+        { className: 'pdp-option__values' },
+        option.values.map((value) => {
+          const button = el(
+            'button',
+            {
+              type: 'button',
+              className: 'pdp-option__value',
+              onClick: () => {
+                // A second click takes the choice back, which makes other combinations available again.
+                if (chosen[option.name] === value) delete chosen[option.name];
+                else chosen[option.name] = value;
+                sync();
+                onChange({ ...chosen });
+              },
+            },
+            value
+          );
+          buttons.push({ button, name: option.name, value });
+          return button;
+        })
+      )
+    )
   );
+  sync();
+  return picker;
+}
+
+function renderInfo(product, { showImage }) {
+  const options = product.options || [];
+  // The mock has no variants: there the product itself is what is bought.
+  const variants = product.variants || [{ ...product, options: {} }];
+  let variant = options.length === 0 ? variants[0] : null;
+  let missing = options.map((o) => o.name);
+  let qty = 1;
+  let isSending = false;
+
+  const skuEl = el('span', { className: 'text-xs text-muted font-mono' });
+  const pricingEl = el('div', { className: 'pdp-pricing', 'aria-live': 'polite' });
+  const stockEl = el('div', { 'aria-live': 'polite' });
+  const qtyVal = el('span', { className: 'qty-stepper__value', 'aria-live': 'polite' }, '1');
+  const decBtn = el('button', { type: 'button', className: 'qty-stepper__btn', 'aria-label': 'Decrease quantity' }, '−');
+  const incBtn = el('button', { type: 'button', className: 'qty-stepper__btn', 'aria-label': 'Increase quantity' }, '+');
+  const addBtn = el('button', { type: 'button', className: 'btn btn--primary btn--lg' });
+
+  const sync = () => {
+    const shown = variant || product;
+    const stock = shown.stockQty;
+    const isOut = stock <= 0;
+    // A cart holds at most 999 of one item.
+    const maxQty = variant ? Math.min(999, stock) : 1;
+    qty = Math.max(1, Math.min(qty, maxQty));
+
+    skuEl.textContent = variant ? `SKU: ${variant.sku}` : '';
+    const isRange = !variant && product.priceVaries;
+    const hasDiscount = !isRange && typeof shown.compareAtPriceKobo === 'number' && shown.compareAtPriceKobo > shown.priceKobo;
+    replaceContent(
+      pricingEl,
+      el('span', { className: 'pdp-price' }, `${isRange ? 'From ' : ''}${formatNaira(shown.priceKobo)}`),
+      hasDiscount ? el('span', { className: 'pdp-compare' }, formatNaira(shown.compareAtPriceKobo)) : null,
+      hasDiscount
+        ? el('span', { className: 'badge badge--accent' }, `Save ${Math.round(((shown.compareAtPriceKobo - shown.priceKobo) / shown.compareAtPriceKobo) * 100)}%`)
+        : null
+    );
+
+    let badge;
+    if (isOut) badge = el('span', { className: 'badge badge--danger' }, 'Out of Stock');
+    else if (!variant) badge = el('span', { className: 'badge badge--success' }, 'In Stock');
+    else if (stock <= variant.lowStockThreshold) badge = el('span', { className: 'badge badge--warning' }, `Low Stock — Only ${stock} left`);
+    else badge = el('span', { className: 'badge badge--success' }, `In Stock (${stock} available)`);
+    replaceContent(stockEl, badge);
+
+    qtyVal.textContent = String(qty);
+    decBtn.disabled = !variant || isOut || qty <= 1;
+    incBtn.disabled = !variant || isOut || qty >= maxQty;
+    addBtn.disabled = !variant || isOut || isSending;
+    if (isOut) replaceContent(addBtn, 'Out of Stock');
+    else if (!variant) replaceContent(addBtn, `Choose ${missing.join(' and ')}`);
+    else replaceContent(addBtn, icon('cart', { size: 18 }), 'Add to Cart');
+  };
+
+  decBtn.addEventListener('click', () => { qty -= 1; sync(); });
+  incBtn.addEventListener('click', () => { qty += 1; sync(); });
+  addBtn.addEventListener('click', async () => {
+    const [bought, quantity] = [variant, qty];
+    isSending = true;
+    addBtn.classList.add('is-loading');
+    sync();
+    const res = await cartService.addItem(bought.id, quantity);
+    isSending = false;
+    addBtn.classList.remove('is-loading');
+    sync();
+    const name = [product.name, formatOptions(bought.options)].filter(Boolean).join(', ');
+    if (res.ok) showToast(`Added ${quantity} × "${name}" to your cart.`, 'success');
+    else showToast(res.error?.message || 'Could not add item.', 'error');
+  });
+
+  const picker = options.length === 0 ? null : createOptionPicker(product, (chosen) => {
+    missing = options.map((o) => o.name).filter((name) => !(name in chosen));
+    variant = missing.length === 0 ? variants.find((v) => options.every((o) => v.options[o.name] === chosen[o.name])) || null : null;
+    if (variant?.imageId) showImage(variant.imageId);
+    sync();
+  });
+  sync();
 
   return el(
     'div',
@@ -169,34 +257,23 @@ function renderInfo(product) {
       { className: 'stack', style: { '--stack-gap': '0.5rem' } },
       el('a', { href: `./shop.html?category=${encodeURIComponent(product.categorySlug)}`, className: 'eyebrow' }, product.categoryName),
       el('h1', {}, product.name),
-      el('span', { className: 'text-xs text-muted font-mono' }, `SKU: ${product.sku}`)
+      skuEl
     ),
-    el(
-      'div',
-      { className: 'pdp-pricing' },
-      el('span', { className: 'pdp-price' }, formatNaira(product.priceKobo)),
-      hasDiscount ? el('span', { className: 'pdp-compare' }, formatNaira(product.compareAtPriceKobo)) : null,
-      hasDiscount
-        ? el(
-            'span',
-            { className: 'badge badge--accent' },
-            `Save ${Math.round(((product.compareAtPriceKobo - product.priceKobo) / product.compareAtPriceKobo) * 100)}%`
-          )
-        : null
-    ),
-    el('div', {}, stockBadge),
-    el('p', { className: 'text-secondary' }, product.shortDescription),
+    pricingEl,
+    stockEl,
+    product.shortDescription ? el('p', { className: 'text-secondary' }, product.shortDescription) : null,
+    picker,
     el(
       'div',
       { className: 'pdp-buy-row' },
-      el('div', { className: 'qty-stepper', 'aria-label': 'Quantity selector' }, decBtn, qtyVal, incBtn),
+      el('div', { className: 'qty-stepper', role: 'group', 'aria-label': 'Quantity selector' }, decBtn, qtyVal, incBtn),
       addBtn
     ),
     el(
       'div',
       { className: 'pdp-promises' },
-      el('div', { className: 'pdp-promise-item' }, icon('truck', { size: 18 }), el('span', {}, 'Estimated delivery fee calculated by Nigerian state at checkout (final rates TBD).')),
-      el('div', { className: 'pdp-promise-item' }, icon('shield', { size: 18 }), el('span', {}, 'Prices, inventory, and totals verified server-side once Supabase backend is connected.')),
+      el('div', { className: 'pdp-promise-item' }, icon('truck', { size: 18 }), el('span', {}, 'The delivery fee depends on your area and is shown at checkout.')),
+      el('div', { className: 'pdp-promise-item' }, icon('shield', { size: 18 }), el('span', {}, 'Product prices include VAT. Price and stock are checked again when you order.')),
       el('div', { className: 'pdp-promise-item' }, icon('checkCircle', { size: 18 }), el('span', {}, 'Questions about this item? ', el('a', { href: './contact.html', className: 'text-link' }, 'Contact support')))
     )
   );
@@ -228,11 +305,15 @@ async function boot() {
   if (!res.ok) {
     replaceContent(
       main,
-      createErrorState({
-        title: 'Product not found',
-        message: 'This product may have been removed or the link may be incorrect.',
-        onRetry: () => { window.location.href = './shop.html'; },
-      })
+      res.error?.code === 'NOT_FOUND'
+        ? createEmptyState({
+            iconName: 'package',
+            title: 'Product not found',
+            message: 'This product may have been removed or the link may be incorrect.',
+            actionLabel: 'Browse Shop',
+            actionHref: './shop.html',
+          })
+        : createErrorState({ message: res.error?.message, onRetry: () => window.location.reload() })
     );
     return;
   }
@@ -240,7 +321,8 @@ async function boot() {
   const product = res.data;
   document.title = `${product.name} — Veyora`;
   renderBreadcrumbs(product);
-  replaceContent(main, el('div', { className: 'pdp-grid' }, renderGallery(product), renderInfo(product)));
+  const gallery = renderGallery(product);
+  replaceContent(main, el('div', { className: 'pdp-grid' }, gallery.element, renderInfo(product, gallery)));
 
   // Description & specs
   detailsSection.hidden = false;

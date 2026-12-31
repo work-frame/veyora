@@ -9,8 +9,11 @@ export const CONFIG = Object.freeze({
   appName: 'Veyora',
   tagline: 'Everything You Need. All in One Place.',
 
-  // Catalogue, cart, orders and admin data still use the mock store (see docs/frontend-integration.md).
+  // Checkout, orders, addresses, contact and admin data still use the mock store (see docs/frontend-integration.md).
   dataSource: 'mock',
+
+  // Catalogue and cart, together: a mock cart cannot hold real products. 'api' or 'mock'.
+  shopSource: 'api',
 
   // 'api' = real accounts through the backend. 'mock' = preview without a backend.
   authSource: 'api',

@@ -1,6 +1,6 @@
 # Veyora Backend Architecture
 
-Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; its last migration, 0011, awaits approval and is not applied. Phase 6 is outlined. Last updated 2026-12-27.
+Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; migrations 0001 to 0011 are applied to the local development database. Phase 6 is outlined. Last updated 2026-12-31.
 
 ## Shape
 
@@ -122,7 +122,7 @@ The guest cart comes only from the caller's own cookie, and its token stops work
 
 ## Checkout, orders and stock reservation
 
-**Approved and built,** except payments (Phase 6). `POST /orders` exists but refuses every real order, because the list of payment methods in `src/modules/orders/payment-methods.ts` is empty until one is approved. Handling of orders by administrators needs migration 0011, which is not applied yet. The full design is in `checkout-design.md`. In short:
+**Approved and built,** except payments (Phase 6). `POST /orders` exists but refuses every real order, because the list of payment methods in `src/modules/orders/payment-methods.ts` is empty until one is approved. Test orders exist only in `src/dev/`, which is not part of the build. The full design is in `checkout-design.md`. In short:
 
 - Guests can order without an account (D4). Product prices include VAT, and checkout never adds it (D8).
 - The customer confirms a quote. The server recalculates it when the order is placed and refuses if anything differs.

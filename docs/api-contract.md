@@ -1,6 +1,6 @@
 # Veyora API Contract
 
-Everything here is implemented except the section "Planned" at the end, which is derived from what the frontend services call. The endpoints that read or change an order need migration 0011, which is not applied yet: see "Orders for administrators".
+Everything here is implemented except the section "Planned" at the end, which is derived from what the frontend services call. Every order, also in the administrators' list, has `isTestOrder`: true for one placed on a development server, where nothing was paid.
 
 Outside production, `GET /api/v1/openapi.json` returns an OpenAPI 3.1 document generated from the same Zod schemas that validate requests.
 
@@ -261,7 +261,7 @@ After a guest orders, the browser gets an `HttpOnly` cookie, `veyora_order_<id>`
 
 ## Orders for administrators
 
-Built. Needs migration 0011, which is **not applied** to the development database. Until it is, opening or changing an existing order fails there, for customers and guests too. Lists of orders that are empty still work.
+Built.
 
 Administrators only: 401 for visitors, 403 for customers. Each action answers with the whole order, as `GET /admin/orders/:id` does.
 

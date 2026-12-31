@@ -50,7 +50,7 @@ async function renderTable() {
         el(
           'tr',
           {},
-          el('td', { className: 'font-mono text-xs' }, o.orderNumber),
+          el('td', { className: 'font-mono text-xs' }, o.orderNumber, o.isTestOrder ? el('div', {}, el('span', { className: 'badge badge--danger' }, 'Test order')) : null),
           el('td', {}, el('div', { style: { fontWeight: '500' } }, o.customerName), el('div', { className: 'text-xs text-muted' }, o.customerEmail)),
           el('td', {}, el('span', { className: `badge ${PAY_BADGE[o.paymentStatus] || 'badge--neutral'}` }, o.paymentStatus)),
           el('td', {}, el('span', { className: `badge ${STATUS_BADGE[o.status] || 'badge--neutral'}` }, o.status)),

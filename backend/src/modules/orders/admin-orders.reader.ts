@@ -6,6 +6,7 @@ import type { ImageStorage } from '../media/image-storage.ts';
 import type { adminOrderPage, AdminOrderResponse, adminOrdersQuery } from './admin-orders.schemas.ts';
 import { nextStatuses } from './admin-orders.service.ts';
 import { createOrderReader, orderNotFound } from './orders.reader.ts';
+import { isTestOrder } from './test-orders.ts';
 
 export function createAdminOrderReader(db: Database, images: ImageStorage) {
   return {
@@ -27,7 +28,7 @@ export function createAdminOrderReader(db: Database, images: ImageStorage) {
         async () => (await matching.select((eb) => eb.fn.countAll<number>().as('n')).executeTakeFirstOrThrow()).n,
         (limit, offset) =>
           matching
-            .select(['o.id', 'o.order_number', 'o.status', 'o.payment_status', 'o.customer_name', 'o.customer_email', 'o.user_id', 'o.total_kobo', 'o.created_at'])
+            .select(['o.id', 'o.order_number', 'o.status', 'o.payment_status', 'o.customer_name', 'o.customer_email', 'o.user_id', 'o.payment_method', 'o.total_kobo', 'o.created_at'])
             .select(sql<number>`(SELECT sum(i.quantity) FROM order_items i WHERE i.order_id = o.id)`.as('item_count'))
             .select(failed.as('has_failed_email'))
             .orderBy('o.created_at', query.sort === 'oldest' ? 'asc' : 'desc')
@@ -46,6 +47,7 @@ export function createAdminOrderReader(db: Database, images: ImageStorage) {
           customerName: o.customer_name,
           customerEmail: o.customer_email,
           isGuest: o.user_id === null,
+          isTestOrder: isTestOrder(o),
           itemCount: o.item_count,
           totalKobo: o.total_kobo,
           hasFailedEmail: o.has_failed_email,

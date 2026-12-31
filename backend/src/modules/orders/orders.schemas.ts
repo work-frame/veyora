@@ -43,6 +43,8 @@ export const orderResponse = z.strictObject({
   }),
   customerNote: z.string().nullable(),
   paymentMethod: z.string(),
+  /** Placed on a development server: nothing was paid or will be delivered. */
+  isTestOrder: z.boolean(),
   /** Unpaid after this, the order is cancelled. */
   expiresAt: z.iso.datetime().nullable(),
   deliveryMethod: z.string(),

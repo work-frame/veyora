@@ -28,6 +28,7 @@ const state = {
 
 let categories = [];
 let activeDrawer = null;
+let latestRequest = 0;
 
 function parseNairaToKobo(raw) {
   if (raw === '' || raw === null || raw === undefined) return null;
@@ -274,6 +275,7 @@ async function renderResults() {
   replaceContent(resultsEl, createProductSkeletonGrid(4));
   replaceContent(paginationEl);
 
+  const request = (latestRequest += 1);
   const res = await catalogService.listProducts({
     search: state.search,
     categorySlug: state.categorySlug,
@@ -284,6 +286,7 @@ async function renderResults() {
     page: state.page,
     pageSize: state.pageSize,
   });
+  if (request !== latestRequest) return; // An answer to an earlier filter must not replace a newer one.
 
   if (!res.ok) {
     replaceContent(resultsEl, createErrorState({ message: res.error?.message, onRetry: renderResults }));
@@ -292,7 +295,7 @@ async function renderResults() {
 
   const { items, total, page, totalPages, pageSize } = res.data;
   const label = `${total} ${total === 1 ? 'product' : 'products'} found`;
-  if (countEl) countEl.textContent = activeCat ? `${activeCat.description} · ${label}` : label;
+  if (countEl) countEl.textContent = activeCat?.description ? `${activeCat.description} · ${label}` : label;
   if (toolbarStatus) toolbarStatus.textContent = label;
 
   if (items.length === 0) {

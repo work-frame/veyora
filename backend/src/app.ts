@@ -26,6 +26,7 @@ import { createGuestOrderRouter } from './modules/orders/guest-orders.routes.ts'
 import { createOrderEmailSender } from './modules/orders/order-email-sender.ts';
 import { createOrderRouter } from './modules/orders/orders.routes.ts';
 import { PAYMENT_METHODS, type PaymentMethod } from './modules/orders/payment-methods.ts';
+import { TEST_ORDER_METHOD_ID } from './modules/orders/test-orders.ts';
 
 export interface AppDependencies {
   env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO'>;
@@ -34,11 +35,14 @@ export interface AppDependencies {
   mailer: Mailer;
   background: Background;
   images: ImageStorage;
-  /** Only tests pass this. Otherwise the approved list applies, which is still empty. */
+  /** Only tests and the development server pass this. Otherwise the approved list applies, which is still empty. */
   paymentMethods?: readonly PaymentMethod[];
 }
 
 export function createApp({ env, logger, db, mailer, background, images, paymentMethods = PAYMENT_METHODS }: AppDependencies): Express {
+  if (env.NODE_ENV === 'production' && paymentMethods.some((m) => m.id === TEST_ORDER_METHOD_ID)) {
+    throw new Error('Test orders are not allowed in production.');
+  }
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 

@@ -1,68 +1,7 @@
-import { createApp } from './app.ts';
 import { parseEnv } from './config/env.ts';
-import { createDatabase } from './db/pool.ts';
-import { Background } from './lib/background.ts';
-import { createLogger } from './lib/logger.ts';
-import { createSmtpMailer } from './mail/mailer.ts';
-import { createDiskImageStorage } from './modules/media/image-storage.ts';
-import { purgeExpiredCarts } from './modules/cart/cart.service.ts';
-import { purgeExpiredAuthData } from './modules/auth/auth.service.ts';
-import { purgeExpiredOrderAccess } from './modules/orders/order-access.ts';
-import { createOrderEmailSender } from './modules/orders/order-email-sender.ts';
-import { expireOverdueOrders } from './modules/orders/orders.service.ts';
+import { startServer } from './start.ts';
 
-const SHUTDOWN_TIMEOUT_MS = 10_000;
-const PURGE_INTERVAL_MS = 60 * 60_000;
-const ORDER_INTERVAL_MS = 60_000;
-
+/** The real server. Test orders exist only in src/dev/server.ts, which is not part of the build. */
 const env = parseEnv(process.env);
-const logger = createLogger(env);
-const db = createDatabase(env, logger);
-const background = new Background(logger);
-const mailer = createSmtpMailer(env);
-const images = createDiskImageStorage(env.UPLOAD_DIR, env.PUBLIC_ORIGIN);
-
-const server = createApp({ env, logger, db, mailer, background, images }).listen(env.PORT, env.HOST, (err) => {
-  if (err) {
-    logger.fatal({ err }, 'Could not start server');
-    process.exit(1);
-  }
-  logger.info({ address: server.address() }, 'Veyora API listening');
-});
-
-const purgeTimer = setInterval(() => {
-  background.run('purge-expired-auth-data', () => purgeExpiredAuthData(db));
-  background.run('purge-expired-carts', () => purgeExpiredCarts(db));
-  background.run('purge-expired-order-access', () => purgeExpiredOrderAccess(db));
-}, PURGE_INTERVAL_MS);
-
-const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger });
-const workOnOrders = () => {
-  // Separately, so that a slow mail server never delays the release of stock.
-  background.run('expire-orders', () => expireOverdueOrders(db, logger));
-  orderEmails.sendSoon();
-};
-workOnOrders(); // Deadlines may have passed, and emails may be waiting, since the server last ran.
-const orderTimer = setInterval(workOnOrders, ORDER_INTERVAL_MS);
-
-let shuttingDown = false;
-function shutdown(signal: string): void {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  logger.info({ signal }, 'Shutting down');
-  clearInterval(purgeTimer);
-  clearInterval(orderTimer);
-  background.isStopping = true;
-  setTimeout(() => {
-    logger.error('Shutdown timed out');
-    process.exit(1);
-  }, SHUTDOWN_TIMEOUT_MS).unref();
-  // Lets in-flight requests and emails finish before the pool goes away.
-  server.close(async () => {
-    await background.idle();
-    await db.destroy();
-    logger.info('Shutdown complete');
-  });
-}
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+if (env.ALLOW_TEST_ORDERS) throw new Error('ALLOW_TEST_ORDERS works only with the development server (npm run dev).');
+await startServer(env);

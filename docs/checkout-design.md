@@ -1,6 +1,6 @@
 # Checkout and Orders: Design (Phase 5)
 
-**Status: revision 4, approved by the owner on 2026-12-27.** Implemented so far: the lock order (section 22), stock and reservations (sections 8 and 9), saved addresses, quotes and placing orders (sections 6 and 7), cancelling, expiry, guest access (section 14) and order emails (section 13), except those listed in `backend-architecture.md` under Order emails. Order handling for administrators (section 11) is built too; its migration 0011 is not applied. Progress is tracked in `project.md`.
+**Status: revision 4, approved by the owner on 2026-12-27.** Implemented so far: the lock order (section 22), stock and reservations (sections 8 and 9), saved addresses, quotes and placing orders (sections 6 and 7), cancelling, expiry, guest access (section 14) and order emails (section 13), except those listed in `backend-architecture.md` under Order emails. Order handling for administrators (section 11) is built too. Progress is tracked in `project.md`.
 
 **Changed since by the owner (2026-12-27):** delivery follows `delivery-design.md`. Where the two differ, that document applies: one fee per **area** and method instead of per state (D20 replaces D5a), terms versions in the quote (D27), address corrections and revised arrangements (D22, D28), and delivery rows locked last (D31).
 
@@ -592,7 +592,7 @@ Determined people can still hold stock by using many addresses. Short payment de
 
 ## 18. What Phase 5 builds
 
-All of it is built, except the email to the shop (D13). The migrations became 0006 to 0010, which are applied to the local development database, and 0011 (administrators), which is not.
+All of it is built, except the email to the shop (D13). The migrations became 0006 to 0011, which are applied to the local development database.
 
 **Migrations,** split by checkpoint with the owner's approval. `0006_stock_reservations` holds the stock changes in section 8, `stock_reservations`, and the parts of `orders` and `order_items` that reservations need. Later ones add the rest: `addresses`, `delivery_states`, `delivery_methods`, `delivery_rates`, `delivery_changes`, the remaining columns of `orders` and `order_items`, `order_events`, `order_access`, `order_emails`. Payment and review tables wait for Phase 6.
 

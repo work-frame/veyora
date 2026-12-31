@@ -3,46 +3,50 @@
 **Frontend Owner:** Codex (handoff from Antigravity)  
 **Backend Owner:** Claude Code (Node.js, Express, PostgreSQL; replaces the earlier Supabase plan)  
 **Design Spec:** [`docs/frontend-design.md`](docs/frontend-design.md)  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 
 ---
 
 ## Backend Progress
 
-**Current phase:** Phase 5 (checkout and orders). Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
+**Current phase:** Phase 7 (customer frontend integration). The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
 **Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. All states are off, and no area, method, fee or number of days exists; those are the owner's decisions.
 
-**Checkpoint 4 (saved addresses):** built and tested. Migration 0008 is applied to the local development database.
+**Checkpoint 4 (saved addresses):** complete. Migration 0008 is applied to the local development database.
 
 **Checkpoint 5 (quotes and orders):** complete and approved on 2026-12-27. It covers quotes, placing orders as a guest or customer, order history, cancelling by signed-in customers, and expiry. Migration 0009 is applied to the local development database. No payment method is approved, so the list in `payment-methods.ts` is empty and every real order is refused.
 
 **Checkpoint 6 (guest access and order emails):** complete and approved on 2026-12-27. Migration 0010 is applied to the local development database. Emails were sent only to test mailers.
 
-**Checkpoint 7 (orders for administrators):** built and tested on 2026-12-27, awaiting the owner's review. It covers the order list and details, status changes, dispatch, address and email corrections (D28), revised arrangements (D22), notes, ending guest access, sending failed emails again, and the "shipped" and "delivery changed" emails. Its migration is a proposal, `docs/proposals/0011_order_management.sql`, and is **not applied**. Until it is, opening or changing an existing order fails on the development database, and this version must not be deployed.
+**Checkpoint 7 (orders for administrators):** complete and approved. Built and tested on 2026-12-27; the owner approved migration 0011 on 2026-12-31. It covers the order list and details, status changes, dispatch, address and email corrections (D28), revised arrangements (D22), notes, ending guest access, sending failed emails again, and the "shipped" and "delivery changed" emails. Migration 0011 was moved from `docs/proposals/` to `backend/migrations/` and applied to the local development database on 2026-12-31.
 
-**Exact next action:** the owner reviews checkpoint 7 and decides whether 0011 may be applied to the local development database. With that, the backend part of Phase 5 is complete. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
+How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-20261231-122047.dump`, with checksum) was restored into a separate PostgreSQL 17 container, where schema and data were identical to the original. There 0011 was applied, undone and applied again. Afterwards the development schema was identical to the rehearsed one, all its new constraints, triggers and indexes were valid, and the only changed data was the new row in `schema_migrations`. Afterwards only its first comment, which still called it a proposal, was corrected.
+
+**Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. The list of real payment methods is still empty.
+
+**Exact next action:** connect checkout, orders, guest links and addresses, and build `cancel-order.html` (Phase 7). The catalogue and cart were connected on 2026-12-31. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
 | 1 Deadlock fixes and lock order | Complete and approved |
 | 2 Inventory and reservation foundation | Complete; migration 0006 applied to the development database |
 | 3 Delivery configuration | Complete and approved; migration 0007 applied to the development database |
-| 4 Saved addresses | Built and tested; migration 0008 applied to the development database |
+| 4 Saved addresses | Complete; migration 0008 applied to the development database |
 | 5 Quotes, orders, customer cancelling, expiry | Complete and approved; migration 0009 applied to the development database |
 | 6 Guest access and order emails | Complete and approved; migration 0010 applied to the development database |
-| 7 Orders for administrators, dispatch, address correction (D28), revised arrangements (D22) | Built and tested; migration 0011 is a proposal, not applied. Awaiting review. |
+| 7 Orders for administrators, dispatch, address correction (D28), revised arrangements (D22) | Complete and approved; migration 0011 applied to the development database |
 
 | Phase | Status |
 | --- | --- |
 | 0 Discovery and architecture | Complete |
 | 1 Backend foundation | Complete |
 | 2 Authentication and authorisation | Complete |
-| 3 Catalogue and inventory | Complete (backend). The storefront and admin pages still use mock data. |
-| 4 Cart | Complete (backend). The storefront still uses its mock cart. |
-| 5 Checkout and orders | In progress; see the checkpoints above |
+| 3 Catalogue and inventory | Complete (backend), and connected to the storefront. Admin pages still use mock data. |
+| 4 Cart | Complete, and connected to the storefront |
+| 5 Checkout and orders | Complete (backend); see the checkpoints above |
 | 6 Payments | Not started; provider needs approval |
-| 7 Customer frontend integration | Authentication only; everything else still uses mock data |
+| 7 Customer frontend integration | In progress: authentication, catalogue and cart are connected. Checkout, orders, addresses and contact still use mock data. |
 | 8 Admin frontend integration | Access check only; admin data is still mock |
 | 9 Full QA | Not started |
 | 10 Deployment preparation | Not started |
@@ -101,6 +105,7 @@
 - Phase 3: a product or variant that ever held stock is archived or deactivated, never deleted, to keep its history.
 - Phase 3: modules may now read, but still not write, each other's tables. See `docs/backend-architecture.md`.
 - Phase 3: uploaded images are stored on disk behind an interface, so object storage can replace it.
+- Test orders (owner, 2026-12-31): a method "Test order – no payment taken" and invented delivery fees, in development only. Never marked as paid.
 - Express, TypeScript, PostgreSQL and SQL migrations; Prisma was evaluated and not used. Reasons are in `docs/backend-architecture.md`.
 - Money is integer kobo. API responses use the existing `ServiceResult` shape.
 - The frontend and API share one origin, with cookie sessions stored in PostgreSQL.
@@ -118,11 +123,11 @@
 - `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
-- `0011_order_management`: **proposal, not applied.** Dispatch details, order versions, recorded corrections, and two more emails.
+- `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
 
 ### Tests
 
-Latest full run, 2026-12-27, after orders for administrators: backend unit 15 of 15, integration 270 of 270 (PostgreSQL 17, temporary databases), frontend 3 of 3, typecheck passed. `npm audit --omit=dev` found 0 vulnerabilities, and no dependency has changed.
+Latest full run, 2026-12-31, after test orders and the catalogue and cart integration: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 8 of 8, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 
 | Phase | Integration tests | Protections broken on purpose, all caught | Also checked |
 | --- | --- | --- | --- |
@@ -138,8 +143,9 @@ Latest full run, 2026-12-27, after orders for administrators: backend unit 15 of
 | 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
 | 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
+| Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
-The Firefox script is not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
+Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
 
 ### Phase 3 audit, 2026-12-27
 
@@ -162,7 +168,7 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.
 - Other risks: `docs/backend-architecture.md`.
-- Backup and restore steps are written but not rehearsed.
+- Backup and restore were rehearsed locally on 2026-12-31, for the database only. Not yet for uploaded images or on a server, because no hosting has been chosen.
 
 ### Phase 6 requirements found during delivery design
 
@@ -173,7 +179,7 @@ Both need their own design and approval. See `docs/delivery-design.md`, section 
 
 ### Unfinished operations
 
-All work up to Phase 5, checkpoint 7 is committed on `main`. Checkpoint 7 still awaits the owner's review, and migration 0011 is committed only as a proposal. The local PostgreSQL and mail-catcher containers are running; stop them with `npm run db:stop` in `backend/`. No admin account exists in the development database yet.
+The remote has everything up to 2026-12-27. Later work is committed locally and not pushed: pushing needs the owner's approval. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. No admin account exists in the development database yet.
 
 ### Documentation
 
@@ -203,14 +209,14 @@ These defaults keep Phase 1 moving cleanly and can be changed in one place (`js/
 | Decision | Temporary Default | Where Configured | Needs Later Decision? |
 | --- | --- | --- | --- |
 | Currency storage & display | Integer `kobo` (`priceKobo`); whole Naira display (`₦15,000`) when kobo remainder is `0`, 2 decimals otherwise | `js/config.js`, `js/core/dom.js` (`formatNaira`) | No; the API uses the same |
-| Data source mode | `'mock'` using isolated fixtures in `js/mock/`; authentication already uses the API (`CONFIG.authSource`) | `js/config.js` (`CONFIG.dataSource`) | No; switched service by service in Phases 7 and 8 |
+| Data source mode | The API for accounts (`CONFIG.authSource`) and for catalogue and cart (`CONFIG.shopSource`); fixtures in `js/mock/` for the rest (`CONFIG.dataSource`) | `js/config.js` | No; switched service by service in Phases 7 and 8 |
 | Payment methods list | Placeholder labels (Online Card/Transfer/USSD, Bank Transfer, Pay on Delivery) — no live processing | `js/config.js` (`CONFIG.paymentMethods`) | Yes (choose gateway & eligibility) |
-| Guest cart persistence | `localStorage` (`veyora_guest_cart_v1`) behind `cartService` | `js/services/cart.service.js` | No; merged into the account's cart on login (built in Phase 4) |
+| Guest cart persistence | On the server, found by an `HttpOnly` cookie | `js/services/cart.api.js` | No; merged into the account's cart after login |
 | Product image fit | `object-fit: cover` inside `4:5` neutral container (`data-fit="contain"` supported) | `css/components.css`, `js/components/product-card.js` | Yes (confirm electronics framing) |
 | Add-to-cart interaction | Toast notification + header cart badge update; header cart icon opens mini-cart drawer | `js/components/product-card.js`, `js/components/header.js` | Optional confirmation |
 | Typography loading | Google Fonts (`Inter` + `Plus Jakarta Sans`) with local sans-serif fallbacks | HTML `<head>` + `css/tokens.css` | Yes (consider self-hosted `.woff2`) |
 | Contact & support details | Clearly marked placeholders (`support@veyora.example`, `+234 (0) 000 000 0000 (TBD)`) | `js/config.js` (`CONFIG.contact`) | Yes (real business info before launch) |
-| Product variants | Single-SKU mock records; the API supports sizes, colours and other options | `js/mock/products.mock.js` | No; decided (D3) |
+| Product variants | Sizes, colours and other options, chosen on the product page. The sample products have none. | `js/pages/product.page.js` | No; decided (D3) |
 | Imagery | Real product and lifestyle photography from Unsplash, served with `auto=format`, responsive crop, and quality parameters | `js/mock/products.mock.js`, `js/mock/categories.mock.js` | Replace mock photography with approved manufacturer/supplier imagery before launch if required |
 
 ---

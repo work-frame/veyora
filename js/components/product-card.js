@@ -18,7 +18,10 @@ export function createProductCard(product, { basePath = './' } = {}) {
   const productUrl = `${basePath}product.html?slug=${encodeURIComponent(product.slug)}`;
   const isOutOfStock = product.stockQty <= 0;
   const isLowStock = !isOutOfStock && product.stockQty <= product.lowStockThreshold;
-  const hasDiscount = typeof product.compareAtPriceKobo === 'number' && product.compareAtPriceKobo > product.priceKobo;
+  // Someone must choose a size or colour first, so the card leads to the product.
+  const mustChoose = (product.options?.length || 0) > 0;
+  const variantId = product.variants?.[0]?.id ?? product.id;
+  const hasDiscount = !product.priceVaries && typeof product.compareAtPriceKobo === 'number' && product.compareAtPriceKobo > product.priceKobo;
 
   const badges = [];
   if (isOutOfStock) {
@@ -43,7 +46,7 @@ export function createProductCard(product, { basePath = './' } = {}) {
       onClick: async () => {
         addBtn.classList.add('is-loading');
         addBtn.disabled = true;
-        const result = await cartService.addItem(product.id, 1);
+        const result = await cartService.addItem(variantId, 1);
         addBtn.classList.remove('is-loading');
         addBtn.disabled = isOutOfStock;
         if (result.ok) {
@@ -54,6 +57,11 @@ export function createProductCard(product, { basePath = './' } = {}) {
       },
     },
     isOutOfStock ? 'Out of Stock' : [icon('cart', { size: 15 }), 'Add to Cart']
+  );
+  const chooseLink = el(
+    'a',
+    { href: productUrl, className: 'btn btn--secondary btn--sm btn--block', 'aria-label': `Choose options for ${product.name}` },
+    'Choose Options'
   );
 
   const imgSrc = primaryImage.url ? resolveAssetUrl(primaryImage.url, basePath) : '';
@@ -88,12 +96,12 @@ export function createProductCard(product, { basePath = './' } = {}) {
       el(
         'div',
         { className: 'product-card__pricing' },
-        el('span', { className: 'product-card__price' }, formatNaira(product.priceKobo)),
+        el('span', { className: 'product-card__price' }, `${product.priceVaries ? 'From ' : ''}${formatNaira(product.priceKobo)}`),
         hasDiscount
           ? el('span', { className: 'product-card__compare' }, formatNaira(product.compareAtPriceKobo))
           : null
       ),
-      el('div', { className: 'product-card__actions' }, addBtn)
+      el('div', { className: 'product-card__actions' }, mustChoose && !isOutOfStock ? chooseLink : addBtn)
     )
   );
 }

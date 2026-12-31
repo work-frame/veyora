@@ -34,7 +34,7 @@ export async function initFooter() {
             el('span', {}, CONFIG.appName)
           ),
           el('p', { className: 'site-footer__tagline' }, `${CONFIG.tagline} A clean, reliable Nigerian online store for everyday essentials.`),
-          el('p', { className: 'site-footer__note' }, 'Demo preview environment — prices and orders use local mock data pending Supabase integration.')
+          el('p', { className: 'site-footer__note' }, 'Preview of the Veyora store. Products are samples, and no real orders or payments are accepted yet.')
         ),
         el(
           'div',

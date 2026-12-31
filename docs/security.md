@@ -153,6 +153,22 @@ Limit of guest checkout: someone who types another person's email as a guest use
 
 Limits: software cannot check that the customer really asked or agreed, or that an address lies inside the area. It records who said so. The history keeps old addresses and email addresses; how they are removed one day depends on D16.
 
+## Test orders (development only)
+
+"Test order – no payment taken" lets the shop be demonstrated before a payment method exists.
+
+| Concern | Protection |
+| --- | --- |
+| Reaching production | The method is defined in `backend/src/dev/`, which the build leaves out. The list of real methods stays empty. The application refuses to be built with it when `NODE_ENV` is `production`. |
+| A client sending `test_order` by hand | Refused like any unknown method; nothing is saved |
+| Wrong configuration | Needs `ALLOW_TEST_ORDERS=true` **and** `NODE_ENV=development` set explicitly **and** site, database and mail catcher on this computer. Otherwise the server does not start. |
+| Test data in the real shop | The real server refuses a database that ever held a test order or a demonstration fee, even if the fee was renamed |
+| Looking paid | The payment status stays `unpaid`, also after delivery. No payment event is recorded, and no request can set one. |
+| Mistaken for a real order | `isTestOrder` in every order response, the method's name in the order, and "[TEST ORDER]" in every email |
+| Emails to real people | Only a mail catcher on this computer is accepted. A server without test orders refuses the database, so waiting emails cannot leave later either. |
+
+The order rules are not relaxed: a test order follows the existing path of an order that is not paid in advance. Limit: software cannot recognise a tunnel that makes a remote database look local; the check in the real server covers what that would leave behind.
+
 ## Planned
 
 | Concern | Design | Phase |

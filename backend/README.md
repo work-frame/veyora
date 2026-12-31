@@ -29,6 +29,16 @@ Optionally load the storefront's 12 **fictional** sample products (needs an admi
 npm run db:seed
 ```
 
+### Test orders
+
+No real payment method exists, so checkout refuses orders. To try the whole shop on your own computer, set `ALLOW_TEST_ORDERS=true` in `.env`, then load **invented** delivery areas and fees (needs an admin and an empty delivery configuration):
+
+```sh
+npm run db:seed:demo-delivery
+```
+
+`npm run dev` then offers "Test order – no payment taken". Such orders are never marked as paid. From then on this database works only with that setting, and never with the real server (`npm start`). See `../docs/security.md`, Test orders.
+
 | Command | Purpose |
 | --- | --- |
 | `npm run typecheck` | Type-check source and tests |

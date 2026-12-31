@@ -3,7 +3,7 @@
  */
 
 import { CONFIG } from '../config.js';
-import { el, replaceContent, formatNaira, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler } from '../core/dom.js';
+import { el, replaceContent, formatNaira, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../core/dom.js';
 import { on } from '../core/events.js';
 import { readStorage, writeStorage } from '../core/storage.js';
 import { catalogService } from '../services/catalog.service.js';
@@ -11,7 +11,7 @@ import { cartService } from '../services/cart.service.js';
 import { authService } from '../services/auth.service.js';
 import { icon } from './icons.js';
 import { openDrawer } from './drawer.js';
-import { createEmptyState } from './states.js';
+import { createEmptyState, createErrorState } from './states.js';
 import { showToast } from './toast.js';
 import { initMotion } from './motion.js';
 
@@ -67,7 +67,15 @@ function createSearchForm({ basePath, placeholder = 'Search products…', idSuff
 
 async function openMiniCartDrawer(basePath) {
   const result = await cartService.getCart();
-  const cart = result.ok ? result.data : { items: [], itemCount: 0, subtotalKobo: 0 };
+  if (!result.ok) {
+    openDrawer({
+      title: 'Your Cart',
+      content: createErrorState({ title: 'Unable to load your cart', message: result.error?.message, onRetry: () => openMiniCartDrawer(basePath) }),
+      side: 'right',
+    });
+    return;
+  }
+  const cart = result.data;
 
   const bodyContent =
     cart.items.length === 0
@@ -86,9 +94,9 @@ async function openMiniCartDrawer(basePath) {
               'div',
               { className: 'mini-cart-item' },
               el(
-                'a',
-                { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}` },
-                el('img', {
+                item.status === 'unavailable' ? 'div' : 'a',
+                item.status === 'unavailable' ? {} : { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}` },
+                imageOrFallback(item.imageUrl, item.name, {
                   src: resolveAssetUrl(item.imageUrl, basePath),
                   alt: item.imageAlt || item.name,
                   className: 'mini-cart-item__img',
@@ -96,17 +104,20 @@ async function openMiniCartDrawer(basePath) {
                   height: 80,
                   srcset: responsiveImageSrcSet(item.imageUrl, [160, 320], basePath),
                   sizes: '64px',
-                  onError: imageErrorHandler(`${item.name} image unavailable`),
                 })
               ),
               el(
                 'div',
                 { style: { minWidth: '0' } },
-                el(
-                  'a',
-                  { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}`, className: 'mini-cart-item__title' },
-                  item.name
-                ),
+                item.status === 'unavailable'
+                  ? el('span', { className: 'mini-cart-item__title' }, item.name)
+                  : el(
+                      'a',
+                      { href: `${basePath}product.html?slug=${encodeURIComponent(item.slug)}`, className: 'mini-cart-item__title' },
+                      item.name
+                    ),
+                formatOptions(item.options) ? el('div', { className: 'text-xs text-secondary' }, formatOptions(item.options)) : null,
+                item.isAvailable ? null : el('div', { className: 'text-xs' }, el('span', { className: 'badge badge--danger' }, item.status === 'unavailable' ? 'No longer sold' : 'Not enough stock')),
                 el(
                   'div',
                   { className: 'mini-cart-item__meta' },
@@ -119,8 +130,15 @@ async function openMiniCartDrawer(basePath) {
                     type: 'button',
                     className: 'text-link text-xs',
                     style: { marginTop: '6px' },
-                    onClick: async () => {
-                      await cartService.removeItem(item.productId);
+                    onClick: async (event) => {
+                      const button = event.currentTarget;
+                      button.disabled = true;
+                      const removed = await cartService.removeItem(item.id);
+                      if (!removed.ok) {
+                        button.disabled = false;
+                        showToast(removed.error?.message || 'Unable to remove this item.', 'error');
+                        return;
+                      }
                       showToast(`Removed "${item.name}".`, 'info');
                       openMiniCartDrawer(basePath);
                     },
@@ -248,7 +266,7 @@ export async function initHeader({ activePage = '' } = {}) {
     }
   });
 
-  // Account link (dynamic label when signed in via mock session)
+  // Account link (dynamic label when signed in)
   const accountLabel = el('span', { className: 'account-trigger__label' }, 'Account');
   const accountLink = el(
     'a',
@@ -297,6 +315,19 @@ export async function initHeader({ activePage = '' } = {}) {
     cartBtn.setAttribute('aria-label', `Open shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`);
   };
   on('cart:updated', updateCartUI);
+  // After signing in, the guest cart joins the account's cart the next time the cart is read.
+  on('cart:merged', (adjustments) => {
+    for (const a of adjustments) {
+      const name = [a.name, formatOptions(a.options)].filter(Boolean).join(', ');
+      showToast(a.quantity === 0 ? `"${name}" could not be kept in your cart.` : `"${name}": your cart now holds ${a.quantity} instead of ${a.requestedQuantity}.`, 'warning');
+    }
+  });
+  // Only when signing out: signing in leads to another page, where a message about the merge can be read.
+  on('auth:changed', async (user) => {
+    if (user) return;
+    const res = await cartService.getCart();
+    if (res.ok) updateCartUI(res.data);
+  });
 
   // Mobile search panel
   const mobileSearchPanel = el(

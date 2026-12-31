@@ -28,6 +28,8 @@ const envSchema = z
       .transform((v) => (v === '' ? undefined : Number(v)))
       .refine((v) => v === undefined || (v > 0 && v <= MAX_FEE_KOBO), `must be from 1 to ${MAX_FEE_KOBO}`)
       .optional(),
+    /** Development only, and only with everything on this computer: see src/dev/test-order-method.ts. */
+    ALLOW_TEST_ORDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     SERVE_FRONTEND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   })
   .superRefine((env, ctx) => {
@@ -37,6 +39,9 @@ const envSchema = z
     }
     if (env.SERVE_FRONTEND) {
       ctx.addIssue({ code: 'custom', path: ['SERVE_FRONTEND'], message: 'is for development only' });
+    }
+    if (env.ALLOW_TEST_ORDERS) {
+      ctx.addIssue({ code: 'custom', path: ['ALLOW_TEST_ORDERS'], message: 'is for development only' });
     }
   });
 

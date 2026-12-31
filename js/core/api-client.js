@@ -14,15 +14,16 @@ function failure(code, message) {
  * @param {'GET'|'POST'|'PATCH'|'PUT'|'DELETE'} method
  * @param {string} path Path below the API base, e.g. '/auth/login'
  * @param {object} [body]
+ * @param {Record<string, string>} [headers]
  */
-export async function apiRequest(method, path, body) {
+export async function apiRequest(method, path, body, headers = {}) {
   let response;
   try {
     response = await fetch(`${CONFIG.apiBaseUrl}${path}`, {
       method,
       // The session is an HttpOnly cookie: scripts never see or store it.
       credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

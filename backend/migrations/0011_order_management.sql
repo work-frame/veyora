@@ -1,4 +1,4 @@
--- PROPOSAL: not applied to any shared database. Design: docs/checkout-design.md, section 11, and docs/delivery-design.md, section 4.
+-- Design: docs/checkout-design.md, section 11, and docs/delivery-design.md, section 4.
 -- Up Migration
 
 SET LOCAL lock_timeout = '5s';

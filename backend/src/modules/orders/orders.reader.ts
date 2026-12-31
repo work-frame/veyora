@@ -6,6 +6,7 @@ import { paginate, type Page } from '../../lib/pagination.ts';
 import type { ImageStorage } from '../media/image-storage.ts';
 import { appliedArrangements } from './arrangements.ts';
 import type { cancelCheckResponse, listOrdersQuery, OrderResponse } from './orders.schemas.ts';
+import { isTestOrder } from './test-orders.ts';
 
 export const orderNotFound = () => new AppError('NOT_FOUND', 'Order not found.');
 
@@ -48,6 +49,7 @@ export function createOrderReader(db: Database, images: ImageStorage) {
         },
         customerNote: o.customer_note || null,
         paymentMethod: o.payment_method_name,
+        isTestOrder: isTestOrder(o),
         expiresAt: o.expires_at?.toISOString() ?? null,
         deliveryMethod: o.delivery_method_name,
         delivery: {

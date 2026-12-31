@@ -1,6 +1,6 @@
 # Veyora Database Design
 
-Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders` and `0010_order_access_and_emails` are implemented and applied to the local development database. `0011_order_management` is written and tested but **not applied**. Everything else is a **proposal**.
+Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders`, `0010_order_access_and_emails` and `0011_order_management` are implemented and applied to the local development database. Everything else is a **proposal**.
 
 ## Conventions
 
@@ -105,7 +105,7 @@ Behaviour is described in `checkout-design.md`. Migrations are split, so that ea
 
 **Migration 0010, guest access and emails.** Applied to the development database on 2026-12-27. It adds `order_access` and `order_emails`, and the event `cancel_requested`. Triggers refuse links for account orders and cancellation links for orders that are paid or not pending, refuse changes to a token, and delete cancellation links when an order moves on. Existing orders are not touched. It can be undone only until the first link, order email or request to cancel exists.
 
-**Migration 0011, order management.** Written and tested in `proposals/0011_order_management.sql`, but **not applied**.
+**Migration 0011, order management.** Applied to the local development database on 2026-12-31.
 
 | Added | Why |
 | --- | --- |

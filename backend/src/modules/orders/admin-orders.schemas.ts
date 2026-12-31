@@ -107,6 +107,7 @@ export const adminOrderSummary = z.strictObject({
   customerName: z.string(),
   customerEmail: z.string(),
   isGuest: z.boolean(),
+  isTestOrder: z.boolean(),
   itemCount: z.int(),
   totalKobo: z.int(),
   hasFailedEmail: z.boolean(),

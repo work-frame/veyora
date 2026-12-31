@@ -2,6 +2,7 @@ import type { Database } from '../../db/pool.ts';
 import type { OrderItemRow, OrderRow } from '../../db/schema.ts';
 import type { MailMessage } from '../../mail/mailer.ts';
 import type { Arrangement } from './arrangements.ts';
+import { isTestOrder } from './test-orders.ts';
 
 /**
  * What order emails say, and saving that one is due. No email contains the
@@ -25,6 +26,16 @@ export async function queueOrderReceived(tx: Database, orderId: string): Promise
 export async function queueOrderLink(db: Database, orderId: string): Promise<void> {
   await db.insertInto('order_emails').values({ order_id: orderId, kind: 'order_link', event_id: null }).onConflict((oc) => oc.doNothing()).execute();
 }
+
+/** Every email about a test order says so, in its subject and first line. */
+export const markIfTest = (order: OrderRow, message: MailMessage): MailMessage =>
+  isTestOrder(order)
+    ? {
+        ...message,
+        subject: `[TEST ORDER] ${message.subject}`,
+        text: `THIS IS A TEST ORDER. Nothing was paid, nothing will be delivered, and the delivery fee is a demonstration value.\n\n${message.text}`,
+      }
+    : message;
 
 const naira = (kobo: number) =>
   `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: kobo % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -90,7 +101,7 @@ ${viewing(order, origin, token)}`,
 }
 
 export function orderReceivedEmail(order: OrderRow, items: OrderItemRow[], origin: string, token: string | null): MailMessage {
-  const payment = order.pay_on_delivery
+  const payment = isTestOrder(order) ? 'No payment was taken, and none is due.' : order.pay_on_delivery
     ? `Nothing has been paid yet. You pay ${naira(order.total_kobo)} on delivery, once we have accepted your order.`
     : `This order is not paid yet. ${order.expires_at ? `Without payment by ${dateTime(order.expires_at)}, it is cancelled.` : ''}`.trim();
   return {

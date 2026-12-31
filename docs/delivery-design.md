@@ -155,7 +155,7 @@ That table, `order_events`, is approved, but only with a type, two values, a not
 - The software records what staff report. It cannot prove that the conversation took place; the email lets the customer object.
 - The new address is personal data in a history that cannot be edited. How it is removed when its retention time ends must be settled with D16.
 
-Built in checkpoint 7, as part of order handling for administrators. Needs migration 0011, which is not applied yet.
+Built in checkpoint 7, as part of order handling for administrators.
 
 ## 5. Pricing rules
 
@@ -787,7 +787,7 @@ These are not optional, and not built in checkpoint 3.
 | Work | When | Must be done before |
 | --- | --- | --- |
 | Quote, order copy, lock tests | **Built** (checkpoint 5) | Orders |
-| Revised arrangements: record and email | **Built** (checkpoint 7; migration 0011 not applied) | Launch |
+| Revised arrangements: record and email | **Built** (checkpoint 7) | Launch |
 | Delivery page for administrators (D17) | Phase 8 | Launch |
 | Refund process for orders before dispatch (already approved) | Phase 6 | Real prepaid orders |
 | **P6-R1:** refund after dispatch | Phase 6 | Real prepaid orders |
@@ -862,7 +862,7 @@ Steps 1 to 4 are done, and 0007 is applied to the local development database.
 3. **Public endpoints,** with tests that nothing inactive is shown.
 4. **Review:** each protection broken on purpose, full test suites, documentation. Applying 0007 to the development database needs your separate approval.
 
-The later checkpoints are built too: addresses; quote and orders, including the delivery copy, quote rules and lock test; guest access and emails; and order handling for administrators, whose migration 0011 is not applied yet. The administrator page is Phase 8.
+The later checkpoints are built too: addresses; quote and orders, including the delivery copy, quote rules and lock test; guest access and emails; and order handling for administrators. The administrator page is Phase 8.
 
 ## 17. Risks
 

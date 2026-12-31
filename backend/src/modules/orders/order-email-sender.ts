@@ -6,7 +6,7 @@ import type { Logger } from '../../lib/logger.ts';
 import type { Mailer, MailMessage } from '../../mail/mailer.ts';
 import { endCancelLinks, issueToken } from './order-access.ts';
 import { appliedArrangements } from './arrangements.ts';
-import { cancelLinkEmail, deliveryChangedEmail, orderCancelledEmail, orderLinkEmail, orderReceivedEmail, orderShippedEmail } from './order-emails.ts';
+import { cancelLinkEmail, deliveryChangedEmail, markIfTest, orderCancelledEmail, orderLinkEmail, orderReceivedEmail, orderShippedEmail } from './order-emails.ts';
 import { customerCanCancel } from './orders.reader.ts';
 
 const MINUTE = 60;
@@ -67,18 +67,18 @@ export function createOrderEmailSender({ db, mailer, background, publicOrigin, l
       if (!current || !isStillTrue(email, order)) return null;
       if (email.kind === 'cancel_link') {
         await endCancelLinks(tx, order.id); // From an earlier attempt.
-        return cancelLinkEmail(order, publicOrigin, (await issueToken(tx, order.id, 'cancel_link')).token);
+        return markIfTest(order, cancelLinkEmail(order, publicOrigin, (await issueToken(tx, order.id, 'cancel_link')).token));
       }
       // A later arrangement has its own email, and this one would contradict it.
       const arrangement = email.kind === 'delivery_changed' ? (await appliedArrangements(tx, [order.id])).at(-1) : undefined;
       if (email.kind === 'delivery_changed' && arrangement?.eventId !== email.event_id) return null;
 
       const token = order.user_id ? null : (await issueToken(tx, order.id, 'view_link')).token;
-      if (email.kind === 'order_link') return token ? orderLinkEmail(order, publicOrigin, token) : null;
-      if (arrangement) return deliveryChangedEmail(order, arrangement.arrangement, publicOrigin, token);
+      if (email.kind === 'order_link') return token ? markIfTest(order, orderLinkEmail(order, publicOrigin, token)) : null;
+      if (arrangement) return markIfTest(order, deliveryChangedEmail(order, arrangement.arrangement, publicOrigin, token));
       const items = await tx.selectFrom('order_items').selectAll().where('order_id', '=', order.id).orderBy('product_name').orderBy('sku').execute();
       const write = { order_received: orderReceivedEmail, order_cancelled: orderCancelledEmail, order_shipped: orderShippedEmail }[email.kind as 'order_received'];
-      return write(order, items, publicOrigin, token);
+      return markIfTest(order, write(order, items, publicOrigin, token));
     });
 
   async function sendOne(email: OrderEmailRow): Promise<void> {

@@ -39,6 +39,8 @@ export const checkoutService = {
   },
 
   async placeOrder({ contact, shippingAddress, deliveryOptionId, paymentMethodId, customerNote }) {
+    // The cart holds real products, which this mock does not know.
+    if (CONFIG.shopSource === 'api') return fail('SERVICE_UNAVAILABLE', 'Checkout is not connected yet, so no order was placed. Your cart is unchanged.');
     const cartRes = await cartService.getCart();
     if (!cartRes.ok || cartRes.data.items.length === 0) {
       return fail('VALIDATION_ERROR', 'Your cart is empty.');

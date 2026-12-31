@@ -74,6 +74,9 @@ async function renderOrder(id) {
     el(
       'div',
       { className: 'stack', style: { '--stack-gap': '1.25rem' } },
+      order.isTestOrder
+        ? el('div', { className: 'alert alert--danger', role: 'status' }, 'Test order: no payment was taken, nothing must be sent, and the delivery fee is a demonstration value.')
+        : null,
       el('section', { className: 'card stack' }, el('div', { className: 'cluster', style: { justifyContent: 'space-between' } }, el('h2', { className: 'h3 font-mono' }, order.orderNumber), el('span', { className: 'text-xs text-muted' }, `Placed ${formatDate(order.createdAt)}`)), createOrderTimeline(order.status)),
       el(
         'div',

@@ -21,9 +21,11 @@ npm start
 
 **Migration 0010** only adds to the schema, so the old version keeps working on it. Apply it before starting the new version, which needs it. It can be undone only until the first link, order email or request to cancel exists.
 
-**Migration 0011** is a proposal in `docs/proposals/` and is not applied anywhere. `db:migrate` and `db:migrate:prod` cannot see it there, but the current code needs it: without it, opening or changing an existing order fails, and so do retries of order emails. Do not deploy this version until 0011 is approved and moved to `backend/migrations/`. When applying it, stop the old version first. It cannot mark orders as shipped on the new schema, because it knows no carrier. It can be undone only until an administrator has managed an order.
+**Migration 0011:** the current code needs it, because without it opening or changing an existing order fails, and so do retries of order emails. When applying it, stop the old version first. It cannot mark orders as shipped on the new schema, because it knows no carrier. It can be undone only until an administrator has managed an order.
 
 **Order emails** are sent by the server itself, at once and every minute. Watch the log for "Gave up on an order email". `SIGTERM` waits up to 10 seconds for the email being sent.
+
+**Test data is refused.** At startup the server checks that the database never held test orders or demonstration delivery fees, and exits if it did, or if it cannot check because the database is unreachable or not migrated. So start with a clean database, never a copy of a development one, and let the host restart the process if the database comes up later. `ALLOW_TEST_ORDERS` must not be set.
 
 The process reads real environment variables (listed in `.env.example`) and does not load `.env`. It stops cleanly on `SIGTERM`, waiting up to 10 seconds for open requests.
 
@@ -52,7 +54,7 @@ It prompts for a password of at least 15 characters. It works only while no admi
 
 ## Backup and restore
 
-Outline only; **not yet rehearsed**.
+Rehearsed locally on 2026-12-31 for the database, with an identical result. **Not yet rehearsed on a server or with uploaded images.**
 
 ```sh
 pg_dump --format=custom --file=veyora.dump "$DATABASE_URL"
