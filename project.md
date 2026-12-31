@@ -11,7 +11,7 @@
 
 **Current phase:** Phase 7 (customer frontend integration) is complete. Phase 8 (admin) is complete, except a customers page. The contact page has no form yet, and says so. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
-**Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. All states are off, and no area, method, fee or number of days exists; those are the owner's decisions.
+**Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. No real area, method, fee or number of days exists; those are the owner's decisions. The local development database holds invented ones for the demonstration, all named DEMO.
 
 **Checkpoint 4 (saved addresses):** complete. Migration 0008 is applied to the local development database.
 
@@ -25,7 +25,9 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. The list of real payment methods is still empty.
 
-**Exact next action:** the demonstration on the local development database. Then full QA (Phase 9), including Chrome and Safari. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
+**Demonstration:** prepared on 2026-12-31 on the local development database, see [`docs/demo.md`](docs/demo.md). A verified backup was made before and after. The complete customer, guest and administrator walk passed there in Firefox. The production build refuses to start on this database.
+
+**Exact next action:** the owner's demonstration. Then full QA (Phase 9), including Chrome and Safari. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
@@ -181,11 +183,11 @@ Both need their own design and approval. See `docs/delivery-design.md`, section 
 
 ### Unfinished operations
 
-The remote has everything up to 2026-12-27. Later work is committed locally and not pushed: pushing needs the owner's approval. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. No admin account exists in the development database yet.
+The remote has everything up to 2026-12-27. Later work is committed locally and not pushed: pushing needs the owner's approval. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. The development database has a demonstration admin, a demonstration customer, 13 sample products and 3 test orders.
 
 ### Documentation
 
-[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Running the backend](backend/README.md)
+[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md)
 
 ---
 
