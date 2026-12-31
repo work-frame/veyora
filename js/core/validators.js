@@ -35,3 +35,20 @@ export function validateContactForm({ name, email, phone, subject, message }) {
     fieldErrors,
   };
 }
+
+/**
+ * "15,000" or "₦15,000.50" as whole kobo, or null if it is not an amount.
+ * Works on the digits, because 0.1 + 0.2 is not 0.3 in floating point.
+ */
+export function parseNairaToKobo(text) {
+  const match = /^₦?(\d{1,10}|\d{1,3}(?:,\d{3}){1,3})(?:\.(\d{1,2}))?$/.exec(String(text).trim());
+  if (!match) return null;
+  return Number(match[1].replaceAll(',', '')) * 100 + Number((match[2] || '').padEnd(2, '0'));
+}
+
+/** "15000" or "15000.50", as it is typed into a form. */
+export function koboToNairaText(kobo) {
+  if (typeof kobo !== 'number') return '';
+  const rest = kobo % 100;
+  return `${Math.floor(kobo / 100)}${rest ? `.${String(rest).padStart(2, '0')}` : ''}`;
+}

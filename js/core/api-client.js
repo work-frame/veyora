@@ -13,18 +13,20 @@ function failure(code, message) {
 /**
  * @param {'GET'|'POST'|'PATCH'|'PUT'|'DELETE'} method
  * @param {string} path Path below the API base, e.g. '/auth/login'
- * @param {object} [body]
+ * @param {object|Blob} [body] A file is sent as it is, anything else as JSON
  * @param {Record<string, string>} [headers]
  */
 export async function apiRequest(method, path, body, headers = {}) {
+  const isFile = body instanceof Blob;
+  const contentType = isFile ? body.type : 'application/json';
   let response;
   try {
     response = await fetch(`${CONFIG.apiBaseUrl}${path}`, {
       method,
       // The session is an HttpOnly cookie: scripts never see or store it.
       credentials: 'same-origin',
-      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? headers : { 'Content-Type': contentType, ...headers },
+      body: body === undefined || isFile ? body : JSON.stringify(body),
     });
   } catch {
     return failure('NETWORK_ERROR', 'Unable to reach Veyora. Check your connection and try again.');

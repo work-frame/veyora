@@ -2,12 +2,17 @@
  * Auth backed by the Veyora API. The server enforces everything; checks here are UX only.
  */
 
+import { CONFIG } from '../config.js';
 import { apiRequest } from '../core/api-client.js';
 import { emit } from '../core/events.js';
 import { removeStorage } from '../core/storage.js';
 
-// Earlier versions kept a copy of the customer's name, email and phone here.
-removeStorage('veyora_mock_session_v1');
+// Earlier versions kept a copy of the customer's details, and messages of the contact form, in the browser.
+// Only when the API is used: the offline preview needs them.
+if (CONFIG.authSource === 'api' && CONFIG.shopSource === 'api') {
+  removeStorage('veyora_mock_session_v1');
+  removeStorage('veyora_mock_db_v4');
+}
 
 function mismatch() {
   return {

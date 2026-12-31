@@ -273,8 +273,7 @@ function renderInfo(product, { showImage }) {
       'div',
       { className: 'pdp-promises' },
       el('div', { className: 'pdp-promise-item' }, icon('truck', { size: 18 }), el('span', {}, 'The delivery fee depends on your area and is shown at checkout.')),
-      el('div', { className: 'pdp-promise-item' }, icon('shield', { size: 18 }), el('span', {}, 'Product prices include VAT. Price and stock are checked again when you order.')),
-      el('div', { className: 'pdp-promise-item' }, icon('checkCircle', { size: 18 }), el('span', {}, 'Questions about this item? ', el('a', { href: './contact.html', className: 'text-link' }, 'Contact support')))
+      el('div', { className: 'pdp-promise-item' }, icon('shield', { size: 18 }), el('span', {}, 'Product prices include VAT. Price and stock are checked again when you order.'))
     )
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Shared Admin Dashboard Shell (Sidebar, Topbar, Mobile Drawer & Mock Warning Banner)
+ * Shared Admin Dashboard Shell (Sidebar, Topbar, Mobile Drawer)
  *
  * Uses the exact same Veyora brand tokens & component system as the storefront.
  * The access check here only decides what to show. The API enforces admin access itself.
@@ -7,6 +7,7 @@
 
 import { CONFIG } from '../config.js';
 import { el, replaceContent } from '../core/dom.js';
+import { on } from '../core/events.js';
 import { icon } from './icons.js';
 import { openDrawer } from './drawer.js';
 import { showToast } from './toast.js';
@@ -20,7 +21,7 @@ const ADMIN_NAV = [
   { key: 'categories', label: 'Categories', iconName: 'tag', href: 'categories.html' },
   { key: 'inventory', label: 'Inventory', iconName: 'layers', href: 'inventory.html' },
   { key: 'orders', label: 'Orders', iconName: 'clipboard', href: 'orders.html' },
-  { key: 'customers', label: 'Customers', iconName: 'users', href: 'customers.html' },
+  { key: 'delivery', label: 'Delivery', iconName: 'truck', href: 'delivery.html' },
 ];
 
 function buildNavItems(activeSection) {
@@ -76,9 +77,12 @@ export function initAdminShell({ activeSection = 'overview', pageTitle = 'Dashbo
   const basePath = CONFIG.getBasePath();
   enforceAdminAccess(basePath);
 
+  let isSigningOut = false;
   const handleSignOut = async () => {
+    isSigningOut = true;
     const res = await authService.signOut();
     if (!res.ok) {
+      isSigningOut = false;
       showToast(res.error?.message || 'Could not sign out.', 'error');
       return;
     }
@@ -165,17 +169,21 @@ export function initAdminShell({ activeSection = 'overview', pageTitle = 'Dashbo
       )
     );
 
-    const mockBanner =
-      CONFIG.dataSource === 'mock'
-        ? el(
-            'div',
-            { className: 'admin-mock-banner', role: 'status' },
-            icon('info', { size: 15 }),
-            el('span', {}, 'Development preview mode — KPI figures, products, orders, and customers use local mock data, not live records.')
-          )
-        : null;
+    // Not a redirect: that would throw away a half-filled form.
+    const sessionBanner = el(
+      'div',
+      { className: 'admin-session-banner', role: 'alert', hidden: true },
+      icon('alertTriangle', { size: 15 }),
+      el('span', {}, 'Your session has ended, so nothing more is saved. ', el('a', { href: `${basePath}login.html?next=./admin/index.html`, target: '_blank', className: 'text-link' }, 'Sign in again in a new tab'), ', then come back and repeat the last step.')
+    );
+    on('auth:changed', (user) => { sessionBanner.hidden = Boolean(user) || isSigningOut; });
+    window.addEventListener('focus', async () => {
+      if (sessionBanner.hidden) return;
+      const res = await authService.requireAdmin();
+      if (res.ok) sessionBanner.hidden = true;
+    });
 
-    replaceContent(topbarMount, topbar, mockBanner);
+    replaceContent(topbarMount, topbar, sessionBanner);
   }
   initMotion();
 }

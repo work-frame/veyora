@@ -12,7 +12,7 @@ import { createEmptyState, createErrorState } from '../components/states.js';
 import { showToast } from '../components/toast.js';
 import { takeToken } from '../components/token-form.js';
 import { orderService } from '../services/order.service.js';
-import { el, replaceContent, formatNaira, formatDate, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../core/dom.js';
+import { el, replaceContent, formatNaira, formatDate, formatDateTime, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../core/dom.js';
 import { buildUrl, getQueryParam } from '../core/url.js';
 
 const root = document.getElementById('order-detail-root');
@@ -35,7 +35,6 @@ const ARRANGEMENTS = {
 };
 
 const formatDays = (min, max) => `${min === max ? min : `${min} to ${max}`} working days`;
-const formatDateTime = (iso) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 const formatAddress = (a) => `${a.street}${a.landmark ? ` (${a.landmark})` : ''}, ${a.city}, ${a.state}`;
 /** The server hides most of the address from a browser that has only a guest's access. */
 const isGuestView = (order) => order.customerEmail.includes('•');
@@ -231,12 +230,7 @@ function renderOrder(order) {
           }),
           createDeliverySection(order),
           createCancelSection(order),
-          el(
-            'div',
-            { className: 'cluster' },
-            isGuestView(order) ? null : el('a', { href: './orders.html', className: 'btn btn--secondary btn--sm' }, 'Back to Orders'),
-            el('a', { href: buildUrl('./contact.html', { order: order.orderNumber }), className: 'btn btn--soft btn--sm' }, 'Need help with this order?')
-          )
+          isGuestView(order) ? null : el('div', {}, el('a', { href: './orders.html', className: 'btn btn--secondary btn--sm' }, 'Back to Orders'))
         )
       )
     )

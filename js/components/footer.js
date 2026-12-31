@@ -61,7 +61,7 @@ export async function initFooter() {
             { className: 'site-footer__list' },
             el('li', {}, el('a', { href: `${basePath}shop.html`, className: 'site-footer__link' }, 'Shop All')),
             el('li', {}, el('a', { href: `${basePath}about.html`, className: 'site-footer__link' }, 'About Veyora')),
-            el('li', {}, el('a', { href: `${basePath}contact.html`, className: 'site-footer__link' }, 'Contact Us')),
+            el('li', {}, el('a', { href: `${basePath}contact.html`, className: 'site-footer__link' }, 'Contact')),
             el('li', {}, el('a', { href: `${basePath}cart.html`, className: 'site-footer__link' }, 'Shopping Cart')),
             el('li', {}, el('a', { href: `${basePath}account.html`, className: 'site-footer__link' }, 'My Account')),
             el('li', {}, el('a', { href: `${basePath}orders.html`, className: 'site-footer__link' }, 'Order History')),

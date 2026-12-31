@@ -108,7 +108,7 @@ One flat fee per order, found by **state and delivery method**. The browser send
 - Paying, cancelling, dispatching and delivering an existing order never look at the current configuration. Disabling a state or method affects **new** orders only.
 - A database trigger refuses changes to an order's prices, fee, total and delivery copy after it is placed.
 
-There is no admin page for delivery today. Phase 5 provides the API; a page is needed before launch (D17).
+The admin page for delivery (D17) was built in Phase 8.
 
 ## 6. Quote
 

@@ -8,8 +8,8 @@ import { apiRequest } from '../core/api-client.js';
 import { emit } from '../core/events.js';
 import { removeStorage } from '../core/storage.js';
 
-// The mock's cart. Its product IDs do not exist in the database.
-removeStorage(CONFIG.storageKeys.cart);
+// The mock's cart. Its product IDs do not exist in the database. The offline preview still needs it.
+if (CONFIG.shopSource === 'api') removeStorage(CONFIG.storageKeys.cart);
 
 let merging = null;
 

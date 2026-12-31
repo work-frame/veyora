@@ -23,7 +23,7 @@ Amounts, areas and delivery days in the examples are placeholders, not proposals
 | Standard delivery | Yes |
 | Express | Works as another method. Not offered until a courier agrees; the one on the current page is invented. |
 | Free delivery in a chosen area | Possible: a fee of 0, entered deliberately (already approved) |
-| Administrator pages | API now, page in Phase 8 (D17) |
+| Administrator pages | API and page (D17) built |
 
 **Not in version 1, by decision D5f:** free delivery above an order value.
 
@@ -698,6 +698,8 @@ Each returns the saved items with their new versions: 201 when `POST` creates so
 
 ### Administrator page (Phase 8)
 
+Built on 2026-12-31: `admin/delivery.html`.
+
 One new page, "Delivery", in the existing style, listing each state with its areas and a fee for each method.
 
 - Amounts are typed in naira and converted to kobo as whole numbers. The amount is repeated before saving.
@@ -788,7 +790,7 @@ These are not optional, and not built in checkpoint 3.
 | --- | --- | --- |
 | Quote, order copy, lock tests | **Built** (checkpoint 5) | Orders |
 | Revised arrangements: record and email | **Built** (checkpoint 7) | Launch |
-| Delivery page for administrators (D17) | Phase 8 | Launch |
+| Delivery page for administrators (D17) | **Built** (Phase 8) | Launch |
 | Refund process for orders before dispatch (already approved) | Phase 6 | Real prepaid orders |
 | **P6-R1:** refund after dispatch | Phase 6 | Real prepaid orders |
 | **P6-R2:** pay-on-delivery parcel refused | Phase 6 | Offering pay on delivery |
@@ -862,7 +864,7 @@ Steps 1 to 4 are done, and 0007 is applied to the local development database.
 3. **Public endpoints,** with tests that nothing inactive is shown.
 4. **Review:** each protection broken on purpose, full test suites, documentation. Applying 0007 to the development database needs your separate approval.
 
-The later checkpoints are built too: addresses; quote and orders, including the delivery copy, quote rules and lock test; guest access and emails; and order handling for administrators. The administrator page is Phase 8.
+The later checkpoints are built too: addresses; quote and orders, including the delivery copy, quote rules and lock test; guest access and emails; and order handling for administrators. The administrator page is built too (Phase 8).
 
 ## 17. Risks
 

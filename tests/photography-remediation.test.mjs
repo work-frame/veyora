@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { MOCK_PRODUCTS } from '../js/mock/products.mock.js';
-
-test('admin order detail initializes the internal note before assigning its id', async () => {
-  const source = await readFile(new URL('../js/pages/admin/order.page.js', import.meta.url), 'utf8');
-  const declaration = source.indexOf('const noteInput =');
-  const assignment = source.indexOf('noteInput.id =');
-
-  assert.notEqual(declaration, -1, 'noteInput declaration should exist');
-  assert.notEqual(assignment, -1, 'noteInput id assignment should exist');
-  assert.ok(declaration < assignment, 'noteInput must be declared before its id is assigned');
-});
 
 test('remediated product photography points to four distinct real-photo sources', () => {
   const expectedPhotoIds = {

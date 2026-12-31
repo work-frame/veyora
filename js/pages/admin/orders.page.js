@@ -3,103 +3,76 @@
  */
 
 import { initAdminShell } from '../../components/admin-shell.js';
+import { createLoader, selectInput } from '../../components/admin-form.js';
+import { createPaymentBadge, createStatusBadge, createTestBadge, ORDER_STATUSES, PAYMENT_STATUSES } from '../../components/order-parts.js';
+import { createPagination } from '../../components/pagination.js';
 import { createEmptyState } from '../../components/states.js';
 import { adminService } from '../../services/admin.service.js';
-import { el, replaceContent, formatNaira, formatDate, debounce } from '../../core/dom.js';
+import { el, replaceContent, formatNaira, formatDateTime, debounce } from '../../core/dom.js';
 
-const state = { search: '', status: '', sort: 'newest' };
+const state = { search: '', status: '', paymentStatus: '', emailFailed: null, sort: 'newest', page: 1, pageSize: 20 };
 
-const STATUS_BADGE = {
-  pending: 'badge--warning',
-  confirmed: 'badge--info',
-  processing: 'badge--info',
-  shipped: 'badge--brand',
-  delivered: 'badge--success',
-  cancelled: 'badge--danger',
-};
-
-const PAY_BADGE = {
-  paid: 'badge--success',
-  pending: 'badge--warning',
-  unpaid: 'badge--neutral',
-  failed: 'badge--danger',
-  refunded: 'badge--info',
-};
-
-async function renderTable() {
-  const tableMount = document.getElementById('admin-orders-table');
-  const countEl = document.getElementById('admin-orders-count');
-  const res = await adminService.listOrders(state);
-  const orders = res.ok ? res.data : [];
-
-  if (countEl) countEl.textContent = `${orders.length} ${orders.length === 1 ? 'order' : 'orders'}`;
-
-  if (orders.length === 0) {
-    replaceContent(tableMount, el('div', { className: 'admin-panel__body' }, createEmptyState({ iconName: 'clipboard', title: 'No orders match filters' })));
+const tableMount = document.getElementById('admin-orders-table');
+const load = createLoader(tableMount, () => adminService.listOrders(state), (data) => {
+  document.getElementById('admin-orders-count').textContent = `${data.total} ${data.total === 1 ? 'order' : 'orders'}`;
+  if (data.items.length === 0) {
+    replaceContent(tableMount, el('div', { className: 'admin-panel__body' }, createEmptyState({ iconName: 'clipboard', title: 'No orders found', message: 'New orders appear here. If you expected some, check the filters.' })));
     return;
   }
-
-  const table = el(
-    'table',
-    { className: 'data-table' },
-    el('thead', {}, el('tr', {}, el('th', {}, 'Order'), el('th', {}, 'Customer'), el('th', {}, 'Payment'), el('th', {}, 'Fulfillment'), el('th', {}, 'Date'), el('th', { className: 'col-num' }, 'Total'), el('th', {}, 'Action'))),
+  const headings = [['Order'], ['Customer'], ['Payment'], ['Status'], ['Placed'], ['Total', 'col-num'], ['Action']];
+  replaceContent(
+    tableMount,
     el(
-      'tbody',
-      {},
-      orders.map((o) =>
+      'div',
+      { className: 'table-scroll' },
+      el(
+        'table',
+        { className: 'data-table' },
+        el('thead', {}, el('tr', {}, headings.map(([label, className]) => el('th', { className }, label)))),
         el(
-          'tr',
+          'tbody',
           {},
-          el('td', { className: 'font-mono text-xs' }, o.orderNumber, o.isTestOrder ? el('div', {}, el('span', { className: 'badge badge--danger' }, 'Test order')) : null),
-          el('td', {}, el('div', { style: { fontWeight: '500' } }, o.customerName), el('div', { className: 'text-xs text-muted' }, o.customerEmail)),
-          el('td', {}, el('span', { className: `badge ${PAY_BADGE[o.paymentStatus] || 'badge--neutral'}` }, o.paymentStatus)),
-          el('td', {}, el('span', { className: `badge ${STATUS_BADGE[o.status] || 'badge--neutral'}` }, o.status)),
-          el('td', { className: 'text-secondary' }, formatDate(o.createdAt)),
-          el('td', { className: 'col-num' }, formatNaira(o.totalKobo)),
-          el('td', {}, el('a', { href: `order.html?id=${encodeURIComponent(o.id)}`, className: 'btn btn--secondary btn--sm' }, 'Manage'))
+          data.items.map((o) =>
+            el(
+              'tr',
+              {},
+              el('td', {}, el('div', { className: 'font-mono text-xs' }, o.orderNumber), createTestBadge(o), o.hasFailedEmail ? el('div', {}, el('span', { className: 'badge badge--danger' }, 'Email failed')) : null),
+              el('td', {}, el('div', { style: { fontWeight: '500' } }, o.customerName), el('div', { className: 'text-xs text-muted wrap-anywhere' }, `${o.customerEmail}${o.isGuest ? ' (guest)' : ''}`)),
+              el('td', {}, createPaymentBadge(o.paymentStatus)),
+              el('td', {}, createStatusBadge(o.status)),
+              el('td', { className: 'text-secondary' }, formatDateTime(o.createdAt)),
+              el('td', { className: 'col-num' }, formatNaira(o.totalKobo), el('div', { className: 'text-xs text-muted' }, `${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}`)),
+              el('td', {}, el('a', { href: `order.html?id=${encodeURIComponent(o.id)}`, className: 'btn btn--secondary btn--sm', 'aria-label': `Manage order ${o.orderNumber}` }, 'Manage'))
+            )
+          )
         )
       )
-    )
+    ),
+    el('div', { className: 'admin-panel__body' }, createPagination({ ...data, onPageChange: (next) => { state.page = next; load(); } }))
   );
+});
 
-  replaceContent(tableMount, el('div', { className: 'table-scroll' }, table));
-}
-
-function boot() {
-  initAdminShell({ activeSection: 'orders', pageTitle: 'Orders' });
-
-  const toolbar = document.getElementById('admin-orders-toolbar');
-  const searchInput = el('input', { id: 'ao-search', type: 'search', className: 'input', placeholder: 'Search order #, name, or email…' });
-  const statusSelect = el(
-    'select',
-    { id: 'ao-status', className: 'select' },
-    el('option', { value: '' }, 'All Statuses'),
-    el('option', { value: 'pending' }, 'Pending'),
-    el('option', { value: 'confirmed' }, 'Confirmed'),
-    el('option', { value: 'processing' }, 'Processing'),
-    el('option', { value: 'shipped' }, 'Shipped'),
-    el('option', { value: 'delivered' }, 'Delivered'),
-    el('option', { value: 'cancelled' }, 'Cancelled')
-  );
-  const sortSelect = el(
-    'select',
-    { id: 'ao-sort', className: 'select' },
-    el('option', { value: 'newest' }, 'Newest First'),
-    el('option', { value: 'oldest' }, 'Oldest First')
-  );
-
-  searchInput.addEventListener('input', debounce(() => { state.search = searchInput.value; renderTable(); }, 200));
-  statusSelect.addEventListener('change', () => { state.status = statusSelect.value; renderTable(); });
-  sortSelect.addEventListener('change', () => { state.sort = sortSelect.value; renderTable(); });
+function renderToolbar() {
+  const filter = (key, control) => {
+    control.id = `ao-${key}`;
+    control.addEventListener('change', () => { state[key] = control.value; state.page = 1; load(); });
+    return control;
+  };
+  const search = el('input', { id: 'ao-search', type: 'search', className: 'input', placeholder: 'Search order number, name or email…' });
+  search.addEventListener('input', debounce(() => { state.search = search.value; state.page = 1; load(); }, 250));
+  const emailFailed = el('input', { type: 'checkbox', onChange: () => { state.emailFailed = emailFailed.checked ? 'true' : null; state.page = 1; load(); } });
+  const field = (id, label, control) => el('div', { className: 'field' }, el('label', { for: id, className: 'field__label' }, label), control);
 
   replaceContent(
-    toolbar,
-    el('div', { className: 'field field--search' }, el('label', { for: 'ao-search', className: 'field__label' }, 'Search'), searchInput),
-    el('div', { className: 'field' }, el('label', { for: 'ao-status', className: 'field__label' }, 'Status'), statusSelect),
-    el('div', { className: 'field' }, el('label', { for: 'ao-sort', className: 'field__label' }, 'Sort'), sortSelect)
+    document.getElementById('admin-orders-toolbar'),
+    el('div', { className: 'field field--search' }, el('label', { for: 'ao-search', className: 'field__label' }, 'Search'), search),
+    field('ao-status', 'Status', filter('status', selectInput([['', 'All'], ...ORDER_STATUSES]))),
+    field('ao-paymentStatus', 'Payment', filter('paymentStatus', selectInput([['', 'All'], ...PAYMENT_STATUSES]))),
+    field('ao-sort', 'Sort', filter('sort', selectInput([['newest', 'Newest First'], ['oldest', 'Oldest First']], 'newest'))),
+    el('label', { className: 'checkbox' }, emailFailed, el('span', {}, 'With a failed email'))
   );
-
-  renderTable();
 }
 
-boot();
+initAdminShell({ activeSection: 'orders', pageTitle: 'Orders' });
+renderToolbar();
+load();

@@ -180,6 +180,11 @@ export function formatDate(iso) {
   }
 }
 
+/** A date with its time, in Nigerian time. */
+export function formatDateTime(iso) {
+  return new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+}
+
 /**
  * Simple debounce utility for search inputs and resize handlers.
  * @param {Function} fn

@@ -1,5 +1,5 @@
 /**
- * Parts shared by the customer's order pages.
+ * Parts shared by the order pages of customers and administrators.
  */
 
 import { orderService } from '../services/order.service.js';
@@ -23,6 +23,12 @@ const PAYMENT = {
   refund_pending: ['badge--info', 'Refund on its way'],
   refunded: ['badge--info', 'Refunded'],
 };
+
+const choices = (labels) => Object.entries(labels).map(([value, [, label]]) => [value, label]);
+/** For filters, as [value, label]. */
+export const ORDER_STATUSES = choices(STATUS);
+export const PAYMENT_STATUSES = choices(PAYMENT);
+export const statusLabel = (status) => STATUS[status]?.[1] || PAYMENT[status]?.[1] || status;
 
 function badge([className, label] = ['badge--neutral', 'Unknown'], prefix = '') {
   return el('span', { className: `badge ${className}` }, `${prefix}${label}`);

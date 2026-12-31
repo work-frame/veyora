@@ -311,7 +311,7 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 | Area | Endpoints | Consumer |
 | --- | --- | --- |
 | Payments | `POST /orders/:id/payments`; `POST /webhooks/paystack`; refunds and payment reviews under `/admin` (Phase 6) | checkout, provider |
-| Contact | `POST /contact-messages` | `contactService` |
-| Admin | `GET /admin/summary`, `/admin/customers` | `adminService` |
+| Contact | `POST /contact-messages` | None yet |
+| Admin | `GET /admin/customers` | None yet |
 
 The approved checkout design is in `checkout-design.md`; section 9 there lists the order and payment statuses.

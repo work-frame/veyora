@@ -41,3 +41,11 @@ export function sanitizeRedirect(target, fallback = './index.html') {
   }
   return trimmed;
 }
+
+/** A suggestion for the address of a product or category. The API decides. */
+export function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}

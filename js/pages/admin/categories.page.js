@@ -3,76 +3,59 @@
  */
 
 import { initAdminShell } from '../../components/admin-shell.js';
-import { openModal, confirmDialog } from '../../components/modal.js';
+import { confirmDialog } from '../../components/modal.js';
+import { createCheckbox, createField, createLoader, openFormModal, textArea, textInput } from '../../components/admin-form.js';
+import { createEmptyState } from '../../components/states.js';
 import { showToast } from '../../components/toast.js';
 import { icon } from '../../components/icons.js';
 import { adminService } from '../../services/admin.service.js';
 import { el, replaceContent } from '../../core/dom.js';
-import { slugify } from '../../mock/mock-store.js';
+import { slugify } from '../../core/url.js';
 
 function openCategoryModal(existing, onSaved) {
   const isEdit = Boolean(existing);
-  const nameInput = el('input', { type: 'text', className: 'input', value: existing?.name || '', placeholder: 'e.g. Stationery' });
-  const slugInput = el('input', { type: 'text', className: 'input font-mono text-sm', value: existing?.slug || '', placeholder: 'stationery' });
-  const descInput = el('textarea', { className: 'textarea', style: { minHeight: '84px' }, placeholder: 'Short description…' }, existing?.description || '');
-  const orderInput = el('input', { type: 'number', min: '1', className: 'input', value: String(existing?.sortOrder || 7) });
-  const activeCheck = el('input', { type: 'checkbox', checked: existing ? existing.isActive !== false : true });
-
-  nameInput.addEventListener('input', () => {
-    if (!isEdit) slugInput.value = slugify(nameInput.value);
+  const name = createField('Category Name *', textInput({ value: existing?.name || '', maxlength: 80, placeholder: 'e.g. Stationery' }));
+  const slug = createField('Address (slug)', textInput({ value: existing?.slug || '', className: 'input font-mono text-sm', placeholder: 'made from the name' }), {
+    hint: isEdit ? 'Changing this breaks existing links to the category.' : '',
   });
+  const description = createField('Description', textArea(existing?.description || '', { maxlength: 500 }));
+  const imageUrl = createField('Image Address (optional)', textInput({ type: 'url', value: existing?.imageUrl || '', placeholder: 'https://…' }));
+  const sortOrder = createField('Display Order', textInput({ type: 'number', min: '1', value: existing ? String(existing.sortOrder) : '', placeholder: 'last' }));
+  const active = createCheckbox('Active (shown in the menu)', existing ? existing.isActive : true);
+  if (!isEdit) name.control.addEventListener('input', () => { slug.control.value = slugify(name.control.value); });
 
-  const form = el(
-    'form',
-    {
-      className: 'stack',
-      style: { '--stack-gap': '0.85rem' },
-      novalidate: true,
-      onSubmit: async (event) => {
-        event.preventDefault();
-        const payload = {
-          name: nameInput.value,
-          slug: slugInput.value || slugify(nameInput.value),
-          description: descInput.value,
-          sortOrder: Number(orderInput.value) || 1,
-          isActive: activeCheck.checked,
-        };
-        const res = isEdit
-          ? await adminService.updateCategory(existing.id, payload)
-          : await adminService.createCategory(payload);
-        if (!res.ok) {
-          showToast(res.error?.message || 'Unable to save category.', 'error');
-          return;
-        }
-        modal.close();
-        showToast(isEdit ? 'Category updated.' : 'Category created.', 'success');
-        onSaved();
-      },
-    },
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Category Name *'), nameInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Slug'), slugInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Description'), descInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Display Order'), orderInput),
-    el('label', { className: 'checkbox' }, activeCheck, el('span', {}, 'Active (visible on storefront)'))
-  );
-
-  const modal = openModal({
+  openFormModal({
     title: isEdit ? 'Edit Category' : 'Add Category',
-    body: form,
-    footer: [
-      el('button', { type: 'button', className: 'btn btn--secondary', onClick: () => modal.close() }, 'Cancel'),
-      el('button', { type: 'button', className: 'btn btn--primary', onClick: () => form.requestSubmit() }, isEdit ? 'Save Changes' : 'Create Category'),
-    ],
+    fields: { name, slug, description, imageUrl, sortOrder },
+    body: [name.wrap, slug.wrap, description.wrap, imageUrl.wrap, sortOrder.wrap, active.wrap],
+    submitLabel: isEdit ? 'Save Changes' : 'Create Category',
+    submit: () => {
+      const category = {
+        name: name.control.value,
+        description: description.control.value,
+        imageUrl: imageUrl.control.value.trim() || null,
+        isActive: active.control.checked,
+        ...(slug.control.value.trim() ? { slug: slug.control.value } : {}),
+        ...(sortOrder.control.value ? { sortOrder: Number(sortOrder.control.value) } : {}),
+      };
+      return isEdit ? adminService.updateCategory(existing.id, category) : adminService.createCategory(category);
+    },
+    onDone: () => {
+      showToast(isEdit ? 'Category updated.' : 'Category created.', 'success');
+      onSaved();
+    },
   });
 }
 
-async function renderTable() {
-  const tableMount = document.getElementById('admin-categories-table');
-  const countEl = document.getElementById('admin-cat-count');
-  const res = await adminService.listCategories();
-  const categories = res.ok ? res.data : [];
+const tableMount = document.getElementById('admin-categories-table');
+const renderTable = createLoader(tableMount, adminService.listCategories, showCategories);
 
-  if (countEl) countEl.textContent = `${categories.length} categories`;
+function showCategories(categories) {
+  document.getElementById('admin-cat-count').textContent = `${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`;
+  if (categories.length === 0) {
+    replaceContent(tableMount, el('div', { className: 'admin-panel__body' }, createEmptyState({ iconName: 'tag', title: 'No categories yet', message: 'Every product needs one. Add the first with the button above.' })));
+    return;
+  }
 
   const table = el(
     'table',
@@ -87,7 +70,7 @@ async function renderTable() {
           {},
           el('td', { style: { fontWeight: '600' } }, cat.name),
           el('td', { className: 'font-mono text-xs text-muted' }, cat.slug),
-          el('td', { className: 'col-num' }, String(cat.productCount || 0)),
+          el('td', { className: 'col-num' }, String(cat.productCount)),
           el('td', { className: 'col-num' }, String(cat.sortOrder)),
           el('td', {}, el('span', { className: cat.isActive ? 'badge badge--success' : 'badge badge--neutral' }, cat.isActive ? 'Active' : 'Hidden')),
           el(

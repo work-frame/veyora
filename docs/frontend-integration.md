@@ -1,55 +1,33 @@
-# Frontend Integration Plan
+# Frontend Integration
 
-**Integrated:** every customer page except the contact form: authentication, catalogue, cart, checkout, orders, guest links, cancelling and saved addresses. The data of all admin pages is still mock. **The contact form has no backend:** its messages stay in the visitor's browser and reach nobody. Only Firefox was tested; Chrome and Safari were not.
+**Every page that needs data uses the API.**
 
-**API ready to connect:** admin products, categories and inventory (Phase 3); delivery administration and admin orders (Phase 5). No real order can be placed until a payment method is approved; in development, test orders can (`backend/README.md`). Pages must show `isTestOrder`. **No API yet:** payments, contact, admin customers and dashboard.
+| Area | State |
+| --- | --- |
+| Accounts, catalogue, cart, checkout, orders, guest links, cancelling, saved addresses | Connected |
+| Admin: overview, products, categories, inventory, orders, delivery | Connected |
+| Contact | **No form and no backend.** The page says that nobody can be reached yet, and that its details are placeholders. The old mock form, which only kept messages in the browser, is in the Git history. |
+| Admin: customers | **No API.** The mock page was removed from the site; it is in the Git history. |
+| Payments, sales figures | Not built (Phase 6) |
 
-The site must now be opened through the backend (`npm run dev`, then http://localhost:4000). Browsing can be previewed without one by setting `authSource` and `shopSource` to `'mock'` in `js/config.js`. Checkout, orders and addresses have no mock any more.
+Only Firefox was tested; Chrome and Safari were not. No real order can be placed until a payment method is approved; in development, test orders can (`backend/README.md`).
 
-## Current structure
+The site must be opened through the backend (`npm run dev`, then http://localhost:4000). Browsing can be previewed without one by setting `authSource` and `shopSource` to `'mock'` in `js/config.js`. Checkout, orders, addresses and the admin pages have no mock. `js/mock/products.mock.js` and `categories.mock.js` are also the sample catalogue of `npm run db:seed`.
 
-Pages and components call eight service modules. Only those services use the mock store (two exceptions below), so each service can be switched to the API separately.
+## Structure
 
-| Service | State in the mock | Used by |
-| --- | --- | --- |
-| `auth` (**now API**) | customers, session | header, admin shell, login, register, account, orders, checkout |
-| `catalog` (**now API**) | products, categories | header, footer, home, shop, product, about, design-system |
-| `cart` (**now API**) | separate `localStorage` cart; products | header, product card, product, cart, checkout |
-| `address` (**now API, no mock**) | | account, checkout |
-| `checkout` (**now API, no mock**) | | checkout |
-| `order` (**now API, no mock**) | | orders, order, cancel-order, account |
-| `contact` | contact messages | contact |
-| `admin` | everything | all eight admin pages |
+- `js/core/api-client.js` is the only place that calls `fetch`. It returns `ServiceResult`, sends cookies, turns network failures into `NETWORK_ERROR`, and reports ended sessions with `auth:changed`.
+- Pages call the services in `js/services/`, never the API client.
+- A failed request is shown as a failure, never as an empty list.
 
-Exceptions: `admin/product-form.page.js` and `admin/categories.page.js` import `slugify` from the mock store. Move it to `js/core/` first.
+## Still to do
 
-## Method
-
-1. `js/core/api-client.js` (done) is the only place that calls `fetch`. It returns `ServiceResult`, sends cookies, turns network failures into `NETWORK_ERROR`, and reports expired sessions.
-2. Give each service its own setting. `authSource` covers accounts, `shopSource` the catalogue and cart together; `dataSource` still covers the rest.
-3. Switch one service at a time, keeping its method names. Keep the mock until the real version passes its tests.
-
-Order: auth, catalogue, product detail, cart, checkout, orders, account and addresses (all done), admin products, admin inventory, admin orders.
-
-Mock data is shared between services, so switching only some of them can mix sources: a mock cart cannot find real product IDs, for example. That is why catalogue and cart have one setting.
-
-## Page changes that integration needs
-
-| Where | Problem | Change |
-| --- | --- | --- |
-| Admin lists | A failed request looks like an empty list | Show the existing error state |
-| Admin product delete and status buttons | The result is ignored, so failure shows a success message | Check the result |
-| Admin orders, customers, inventory | Load every record | Use the existing pagination component; take inventory counts from the API |
-| Admin order | Offers every status and payment status | Offer only permitted next statuses. Payment status is never chosen by hand. |
-| Product form | Images are embedded as `data:` URLs | Upload the file to `POST /admin/images`, then save its `storageKey` |
-| Product form | Sends stock with every save | Send opening stock only when creating; afterwards use a stock adjustment. The API refuses `stockQty` on edit. |
-| Product form, product page | No way to define or choose sizes and colours | Add an option editor in the existing style (the product page has its picker) |
-| Admin inventory | One row per product; subtracting too much stops at 0 | One row per variant. Send `expectedQty` with `set`, and show the 409 message. |
-| Admin product delete | Always says "deleted" | Read `outcome`: it may have been archived |
-| Order page | No payment retry or pending state | Add it in the existing style, with Phase 6 |
-| Several pages | Text says "preview", "mock" or "Supabase" | Update once each feature is real |
-
-`resolveAssetUrl()` needs no change: the API returns full image addresses.
+| Where | What |
+| --- | --- |
+| Contact | Real contact details, or an API and a form. Then link to it from the order and product pages again. |
+| Admin customers | `GET /admin/customers`, then the page |
+| Order page | Payment retry and pending state, with Phase 6 |
+| Product form | Choosing a picture for one version (`imageId`). The API and product page support it. |
 
 Pages must not add VAT; for the wording, see Delivery below.
 
@@ -63,7 +41,7 @@ Pages must not add VAT; for the wording, see Delivery below.
 
 ## Phase 2 changes
 
-- New routes, for 23 in total: `verify-email.html` and `reset-password.html`, using the existing auth styles.
+- New routes: `verify-email.html` and `reset-password.html`, using the existing auth styles.
 - Registration now ends with "check your email" instead of signing in.
 - Admin pages stay hidden until the server confirms an admin. Visitors go to the login page and return afterwards.
 - Failed sign-outs and failed session checks are now shown as errors.
@@ -87,9 +65,12 @@ Pages must not add VAT; for the wording, see Delivery below.
 - The page knows a guest's view by the hidden characters in the email address, because the API has no field for it.
 - `orders.html` and `order.html` have the form for a lost guest link.
 
-## Orders for administrators
+## Admin pages
 
-- `admin/order.html` must stop offering every status and the payment status. Offer only `nextStatuses`, ask for a reason and confirmation to cancel, and send `version`.
-- New on that page: dispatch details, address and email correction, revised arrangement, notes as a list, history, emails with "Send again", and "End guest access".
-- On 409 with `fieldErrors.version`, reload the order and say that it was changed.
-- `admin/orders.html`: `GET /admin/orders` is paged. Add filters for failed emails and refunds due.
+- `components/admin-form.js` has the form dialog and list loader that every admin page uses: API errors appear at their fields, a double click sends once, and only the newest answer is shown.
+- **Outdated pages.** Orders and delivery send the `version` on the screen. After a 409 on `version`, nothing is saved, and the page shows the current values with an explanation. Stock sends `expectedQty`; after a conflict the dialog shows the current numbers and keeps what was typed.
+- **Ended sessions** show a banner with a link to sign in in another tab. The page is not left, so a half-filled form is kept.
+- **Orders:** only `nextStatuses` are offered. The payment status is shown and never sent.
+- **Products:** options are applied to a table with one row for each combination. A version that is taken out is listed, and its stock mentioned, before saving. An existing product is saved in two requests, details first; if the second fails, the page says so. **Products and categories have no `version`: if two administrators edit the same one at once, the last save overwrites the other without a warning.** Only stock is safe, because it is changed separately.
+- **Delivery** follows `delivery-design.md`, section 12.
+- The overview is made from the lists of the other pages. It shows no sales, because there are no payments.

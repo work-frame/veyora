@@ -1,14 +1,13 @@
 /**
  * Client-Side Mock Database Store (DEVELOPMENT PREVIEW ONLY)
  *
- * Persists mock edits in localStorage for the parts that do not use the API yet:
- * the admin pages and the contact form. Also serves the offline preview of the shop.
+ * Serves the offline preview of accounts and the shop (js/config.js).
  */
 
 import { readStorage, writeStorage, removeStorage } from '../core/storage.js';
 import { MOCK_CATEGORIES } from './categories.mock.js';
 import { MOCK_PRODUCTS } from './products.mock.js';
-import { MOCK_ORDERS, MOCK_CUSTOMERS } from './orders.mock.js';
+import { MOCK_CUSTOMERS } from './customers.mock.js';
 
 // Bumped after the catalog imagery migration so stale preview fixtures cannot
 // keep serving the retired SVG artwork from localStorage.
@@ -23,10 +22,7 @@ function seed() {
   return {
     categories: clone(MOCK_CATEGORIES),
     products: clone(MOCK_PRODUCTS),
-    orders: clone(MOCK_ORDERS),
     customers: clone(MOCK_CUSTOMERS),
-    contactMessages: [],
-    inventoryLog: [],
   };
 }
 
@@ -61,15 +57,6 @@ export function setMockSession(session) {
     writeStorage(MOCK_SESSION_KEY, session);
   }
   return session;
-}
-
-export function slugify(text) {
-  return String(text || '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
 }
 
 export function generateId(prefix = 'id') {

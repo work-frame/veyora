@@ -9,7 +9,7 @@
 
 ## Backend Progress
 
-**Current phase:** Phase 7 (customer frontend integration) is complete except the contact form, which has no API. Phase 8 (admin) is next. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
+**Current phase:** Phase 7 (customer frontend integration) is complete. Phase 8 (admin) is complete, except a customers page. The contact page has no form yet, and says so. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
 **Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. All states are off, and no area, method, fee or number of days exists; those are the owner's decisions.
 
@@ -25,7 +25,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. The list of real payment methods is still empty.
 
-**Exact next action:** connect the admin pages (Phase 8). All customer pages except the contact form were connected on 2026-12-31, including `cancel-order.html`. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
+**Exact next action:** the demonstration on the local development database. Then full QA (Phase 9), including Chrome and Safari. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
@@ -42,12 +42,12 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 | 0 Discovery and architecture | Complete |
 | 1 Backend foundation | Complete |
 | 2 Authentication and authorisation | Complete |
-| 3 Catalogue and inventory | Complete (backend), and connected to the storefront. Admin pages still use mock data. |
+| 3 Catalogue and inventory | Complete (backend), and connected to the storefront and admin pages |
 | 4 Cart | Complete, and connected to the storefront |
 | 5 Checkout and orders | Complete (backend); see the checkpoints above |
 | 6 Payments | Not started; provider needs approval |
-| 7 Customer frontend integration | Complete except the contact form, which has no API and still uses mock data |
-| 8 Admin frontend integration | Access check only; admin data is still mock |
+| 7 Customer frontend integration | Complete. The contact page has no form, because nothing could deliver a message. |
+| 8 Admin frontend integration | Complete: overview, products, categories, inventory, orders and delivery. The customers page has no API and was removed for now. |
 | 9 Full QA | Not started |
 | 10 Deployment preparation | Not started |
 
@@ -67,12 +67,12 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 | D13 | Should the shop be emailed about new orders, and where? | Yes; address needed | Launch |
 | D15 | Does the delivery fee include VAT, and must receipts show the VAT amount? | Ask your accountant | Launch |
 | D16 | How long are orders and guest details kept? | Ask your adviser | Launch |
-| D17 | Add an admin page for delivery fees? | Yes, in the existing style | Phase 8 |
 | D18 | How long to wait after the payment deadline before releasing stock? | Choose it with the provider | Phase 6 |
 | D19 | Are refunds approved by an administrator, or automatic? When should an unfinished one raise an alert? | By an administrator at first; choose the time with the provider | Phase 6 |
 
 ### Decisions made
 
+- D17 (owner, 2026-12-31): an admin page for delivery, in the existing style.
 - D1 (owner, 2026-12-27): single store, not a marketplace.
 - D2 (owner, 2026-12-27): exactly two roles, `customer` and `admin`.
 - D3 (owner, 2026-12-27): products may have sizes, colours, both, neither, or other options later. Price, SKU and stock belong to the variant.
@@ -127,7 +127,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 ### Tests
 
-Latest full run, 2026-12-31, after checkout and customer orders: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 12 of 12, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
+Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 16 of 16, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 
 | Phase | Integration tests | Protections broken on purpose, all caught | Also checked |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Latest full run, 2026-12-31, after checkout and customer orders: backend unit 19
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
-Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. Checkout and orders, 2026-12-31: a guest journey (66 of 66 checks, repeated 3 times; one earlier run stopped when Firefox reported a navigation as aborted, which the script now tolerates) and a customer journey (62 of 62) in Firefox, with every email caught by a local fake server. They include ended sessions, sold-out items, changed fees, lost answers, an outage and someone else's order. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
+Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. Checkout and orders, 2026-12-31: a guest journey (66 of 66 checks, repeated 3 times; one earlier run stopped when Firefox reported a navigation as aborted, which the script now tolerates) and a customer journey (62 of 62) in Firefox, with every email caught by a local fake server. They include ended sessions, sold-out items, changed fees, lost answers, an outage and someone else's order. Admin, 2026-12-31: products, categories and stock (69 of 69) and orders, delivery and access (96 of 96), in the same way. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
 
 ### Phase 3 audit, 2026-12-27
 
@@ -161,11 +161,11 @@ Six defects were found and fixed, each with a test that fails on the old code:
 ### Known issues and risks
 
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
-- **Before launch:** the contact form has no backend. It keeps the message only in the visitor's browser, says so, and nobody receives it. Order pages link to it for help. Build it or hide it.
+- **Before launch:** nobody can be contacted through the site. The mock form was removed, and the contact page says so. Some API messages still say "Please contact us".
 - Only Firefox was tested. Chrome and Safari were not.
 - **Before real photos are uploaded:** remove photo metadata such as location. Designed, not implemented; it needs one new dependency (`sharp`).
 - **Before launch:** clean-up of unused uploads, and a separate database role for the API. Designed, not implemented.
-- Mock-frontend problems found in review: `docs/security.md` and `docs/frontend-integration.md`.
+- **Not protected:** if two administrators edit the same product or category at once, the last save overwrites the other without a warning, because they have no version. Orders, delivery and stock are protected.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.
@@ -211,7 +211,7 @@ These defaults keep Phase 1 moving cleanly and can be changed in one place (`js/
 | Decision | Temporary Default | Where Configured | Needs Later Decision? |
 | --- | --- | --- | --- |
 | Currency storage & display | Integer `kobo` (`priceKobo`); whole Naira display (`₦15,000`) when kobo remainder is `0`, 2 decimals otherwise | `js/config.js`, `js/core/dom.js` (`formatNaira`) | No; the API uses the same |
-| Data source mode | The API for accounts (`CONFIG.authSource`), for catalogue and cart (`CONFIG.shopSource`), and always for checkout, orders and addresses; fixtures in `js/mock/` for admin data and contact (`CONFIG.dataSource`) | `js/config.js` | No; switched service by service in Phases 7 and 8 |
+| Data source mode | The API for accounts (`CONFIG.authSource`), for catalogue and cart (`CONFIG.shopSource`), and always for checkout, orders, addresses and the admin pages. `js/mock/` serves only the offline preview. | `js/config.js` | No |
 | Payment methods list | From the API's quote. Empty in the real shop until a method is approved. | `backend/src/modules/orders/payment-methods.ts` | Yes (D6) |
 | Guest cart persistence | On the server, found by an `HttpOnly` cookie | `js/services/cart.api.js` | No; merged into the account's cart after login |
 | Product image fit | `object-fit: cover` inside `4:5` neutral container (`data-fit="contain"` supported) | `css/components.css`, `js/components/product-card.js` | Yes (confirm electronics framing) |
@@ -228,8 +228,8 @@ These defaults keep Phase 1 moving cleanly and can be changed in one place (`js/
 - **Brand Assets:** `assets/brand/logo-mark.svg`, `assets/brand/favicon.svg`. Product/category/hero artwork now uses genuine Unsplash photography; the old local SVG illustration files are retained but no longer referenced by the application.
 - **CSS Design System:** `css/tokens.css`, `reset.css`, `base.css`, `layout.css`, `components.css`, `storefront.css`, `admin.css`.
 - **Core JS Modules:** `js/config.js`, `js/core/dom.js`, `events.js`, `storage.js`, `url.js`, `validators.js`.
-- **Separated Service Layer:** `js/services/auth.service.js`, `catalog.service.js`, `cart.service.js`, `address.service.js`, `checkout.service.js`, `order.service.js`, `contact.service.js`, `admin.service.js`.
-- **Mock Fixtures (Dev Only):** `js/mock/categories.mock.js`, `products.mock.js`, `orders.mock.js`, `mock-client.js`.
+- **Separated Service Layer:** `js/services/auth.service.js`, `catalog.service.js`, `cart.service.js`, `address.service.js`, `checkout.service.js`, `order.service.js`, `admin.service.js`.
+- **Mock Fixtures (Dev Only):** `js/mock/categories.mock.js`, `products.mock.js`, `customers.mock.js`, `mock-store.js`, `mock-client.js`; the mock services are `auth.mock.js`, `cart.mock.js` and `catalog.mock.js`.
 - **Reusable UI Components:** `js/components/icons.js`, `toast.js`, `drawer.js`, `modal.js`, `states.js`, `product-card.js`, `category-card.js`, `pagination.js`, `order-summary.js`, `header.js`, `footer.js`, `admin-shell.js`.
 - **Foundation Pages:** `index.html`, `shop.html`, `design-system.html`, `admin/index.html` + their controllers in `js/pages/`.
 

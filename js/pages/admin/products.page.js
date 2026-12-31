@@ -6,10 +6,11 @@ import { initAdminShell } from '../../components/admin-shell.js';
 import { createEmptyState } from '../../components/states.js';
 import { createPagination } from '../../components/pagination.js';
 import { confirmDialog } from '../../components/modal.js';
+import { createLoader, describeDeletion } from '../../components/admin-form.js';
 import { showToast } from '../../components/toast.js';
 import { icon } from '../../components/icons.js';
 import { adminService } from '../../services/admin.service.js';
-import { el, replaceContent, formatNaira, debounce, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler } from '../../core/dom.js';
+import { el, replaceContent, formatNaira, debounce, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../../core/dom.js';
 
 const state = { search: '', categoryId: '', status: '', stock: '', page: 1, pageSize: 10 };
 
@@ -19,15 +20,16 @@ const STATUS_BADGE = {
   archived: 'badge--neutral',
 };
 
-async function renderTable() {
+const renderTable = createLoader(
+  document.getElementById('admin-products-table'),
+  () => adminService.listProducts(state),
+  showProducts
+);
+
+function showProducts({ items, total, page, totalPages, pageSize }) {
   const tableMount = document.getElementById('admin-products-table');
   const countEl = document.getElementById('admin-products-count');
   const paginationMount = document.getElementById('admin-products-pagination');
-  if (!tableMount) return;
-
-  const res = await adminService.listProducts(state);
-  if (!res.ok) return;
-  const { items, total, page, totalPages, pageSize } = res.data;
 
   if (countEl) countEl.textContent = `${total} ${total === 1 ? 'product' : 'products'}`;
   replaceContent(paginationMount);
@@ -71,7 +73,7 @@ async function renderTable() {
       'tbody',
       {},
       items.map((p) => {
-        const imgUrl = p.images?.[0]?.url ? resolveAssetUrl(p.images[0].url, '../') : resolveAssetUrl('https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1000&q=82', '../');
+        const imgUrl = p.images[0]?.url || '';
         const stockBadge = p.stockQty === 0
           ? el('span', { className: 'badge badge--danger' }, 'Out of stock')
           : p.stockQty <= p.lowStockThreshold
@@ -87,25 +89,24 @@ async function renderTable() {
             el(
               'div',
               { className: 'table-thumb-cell' },
-              el('img', {
-                src: imgUrl,
+              imageOrFallback(imgUrl, p.name, {
+                src: resolveAssetUrl(imgUrl, '../'),
                 alt: `${p.name} product image`,
                 width: 44,
                 height: 55,
-                srcset: responsiveImageSrcSet(p.images?.[0]?.url, [160, 320], '../'),
+                srcset: responsiveImageSrcSet(imgUrl, [160, 320], '../'),
                 sizes: '44px',
-                onError: imageErrorHandler(`${p.name} image unavailable`),
               }),
               el(
                 'div',
                 { style: { minWidth: '0' } },
                 el('a', { href: `product-form.html?id=${encodeURIComponent(p.id)}`, className: 'text-sm text-link', style: { fontWeight: '600' } }, p.name),
-                el('div', { className: 'font-mono text-xs text-muted' }, p.sku)
+                el('div', { className: 'font-mono text-xs text-muted' }, p.options.length > 0 ? `${p.variants.filter((v) => v.isActive).length} variants` : p.sku)
               )
             )
           ),
           el('td', { className: 'text-secondary' }, p.categoryName),
-          el('td', { className: 'col-num' }, formatNaira(p.priceKobo)),
+          el('td', { className: 'col-num' }, `${p.priceVaries ? 'From ' : ''}${formatNaira(p.priceKobo)}`),
           el('td', {}, stockBadge),
           el('td', {}, el('span', { className: `badge ${STATUS_BADGE[p.status] || 'badge--neutral'}` }, p.status)),
           el(
@@ -122,8 +123,9 @@ async function renderTable() {
                   className: 'btn btn--ghost btn--sm',
                   onClick: async () => {
                     const nextStatus = p.status === 'active' ? 'draft' : 'active';
-                    await adminService.updateProduct(p.id, { status: nextStatus });
-                    showToast(`Status set to ${nextStatus}.`, 'success');
+                    const res = await adminService.updateProduct(p.id, { status: nextStatus });
+                    if (res.ok) showToast(`"${p.name}" is now ${nextStatus}.`, 'success');
+                    else showToast(res.error.message, 'error');
                     renderTable();
                   },
                 },
@@ -139,12 +141,13 @@ async function renderTable() {
                   onClick: async () => {
                     const yes = await confirmDialog({
                       title: 'Delete product?',
-                      message: `Permanently remove "${p.name}" from mock catalog?`,
+                      message: `Remove "${p.name}"? If it ever held stock it is archived instead, so that its history is kept.`,
                       confirmLabel: 'Delete',
                     });
                     if (yes) {
-                      await adminService.deleteProduct(p.id);
-                      showToast('Product deleted.', 'info');
+                      const res = await adminService.deleteProduct(p.id);
+                      if (res.ok) showToast(describeDeletion(p.name, res.data.outcome), 'info');
+                      else showToast(res.error.message, 'error');
                       renderTable();
                     }
                   },

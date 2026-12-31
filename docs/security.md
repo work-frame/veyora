@@ -177,8 +177,10 @@ The order rules are not relaxed: a test order follows the existing path of an or
 | Refunds | Administrators only and audited. A refunded payment can never pay for an order again. | 6 |
 | Database access | Production runs the API with a role that cannot alter the schema | 10 |
 
-## Weaknesses in the remaining mock services that must not carry over
+## Administrators editing at once
 
-The login and admin-page weaknesses found in Phase 0 are fixed. The admin **data** is still mock data in the browser. The mock product form's habit of overwriting stock is already prevented in the real API (see Phase 3 above).
+Orders and delivery refuse a change based on an outdated page, and stock is changed separately with the number the administrator saw. **Products and categories have no such check:** the last save overwrites an earlier one without a warning.
 
-- Admins can set any order or payment status, including marking an unpaid online order as paid.
+## Mock code
+
+No page uses mock data in normal operation. What is left in `js/mock/` serves the offline preview and the sample catalogue. Mock data that earlier versions left in the browser, including typed contact messages, is deleted.

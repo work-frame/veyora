@@ -132,7 +132,7 @@ body.admin-body {
   flex-shrink: 0;
 }
 
-.admin-mock-banner {
+.admin-session-banner {
   background-color: var(--color-warning-bg);
   border-bottom: 1px solid var(--color-warning-border);
   color: var(--color-warning);
@@ -144,7 +144,7 @@ body.admin-body {
   gap: var(--space-2);
 }
 
-.admin-mock-banner svg {
+.admin-session-banner svg {
   flex-shrink: 0;
 }
 
@@ -463,4 +463,68 @@ body.admin-body { background: radial-gradient(circle at 90% 0%, rgba(199, 216, 2
   .admin-form-grid {
     grid-template-columns: minmax(0, 1.5fr) 340px;
   }
+}
+
+/* Product form: options, versions and pictures */
+.option-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.variant-table .input {
+  min-width: 104px;
+}
+
+.image-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.image-editor-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.image-editor-row .image-preview-item {
+  flex-shrink: 0;
+}
+
+.table-thumb-cell .image-fallback {
+  width: 44px;
+  height: 55px;
+  min-height: 0;
+  padding: 2px;
+  flex-shrink: 0;
+  font-size: 0.625rem;
+}
+
+/* Histories of stock, orders and delivery */
+.admin-log-item {
+  font-size: var(--text-sm);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.admin-log-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.text-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
