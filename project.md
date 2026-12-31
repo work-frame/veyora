@@ -7,6 +7,33 @@
 
 ---
 
+## Delivery plan: 2 January 2027
+
+**The final deadline is 2 January 2027** (client, given on 2026-12-31). It replaces the target of 3 January. Supabase is the approved target for PostgreSQL, product images and database administration; Express keeps all business logic and the current sign-in.
+
+| Date | Engineering | Needed from the owner that day |
+| --- | --- | --- |
+| 31 December | Restricted database role and Row Level Security; Supabase image storage; removal of photo metadata; rehearsal on a local Supabase | Supabase staging project; answers on payment, delivery and hosting |
+| 1 January | Staging database and images; deployment files and content security policy; upload clean-up; contact details; warnings when two administrators edit the same product; payment method, if approved | Email service, domain, real contact details, delivery areas and fees |
+| 2 January | Full QA on staging in Firefox and Chrome, phone and desktop; restore rehearsal; final documents; deployment after approval | Final approval to push and deploy; real products and photos |
+
+| Part | State on 2026-12-31 |
+| --- | --- |
+| Storefront, accounts, catalogue, variants, cart | Implemented and tested |
+| Checkout, orders, tracking, cancellation | Implemented and tested, but **the real shop accepts no order until a payment method is approved (D6)** |
+| Admin: products, categories, inventory, orders, delivery | Implemented and tested. No customers page. |
+| Supabase PostgreSQL: restricted role, Row Level Security (0012) | Implemented and tested on PostgreSQL 17; awaiting a project |
+| Supabase Storage | Implemented and tested against a fake service; awaiting a project |
+| Photo metadata removal | Implemented and tested |
+| Email | Implemented and tested with a mail catcher; awaiting an email service (D7) |
+| Contact page | Awaiting real contact details |
+| Deployment files, upload clean-up, product edit conflicts, Chrome, Safari | Not completed |
+| Online payments (Paystack) | Not started. **At risk:** it needs a verified merchant account, and its own refund handling (P6-R1) before real money is accepted. |
+
+**Not realistic by 2 January unless the accounts already exist:** online card payments in the real shop. A method without a provider, such as pay on delivery, is smaller, but needs a rule for refused parcels first (P6-R2).
+
+---
+
 ## Backend Progress
 
 **Current phase:** Phase 7 (customer frontend integration) is complete. Phase 8 (admin) is complete, except a customers page. The contact page has no form yet, and says so. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
@@ -27,7 +54,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Demonstration:** prepared on 2026-12-31 on the local development database, see [`docs/demo.md`](docs/demo.md). A verified backup was made before and after. The complete customer, guest and administrator walk passed there in Firefox. The production build refuses to start on this database.
 
-**Exact next action:** the owner's demonstration. Then full QA (Phase 9), including Chrome and Safari. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
+**Exact next action:** see the delivery plan above. Migration 0012 is not applied to the local development database, which still holds the demonstration.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
@@ -125,6 +152,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 - `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
+- `0012_restricted_api_role`: **not applied anywhere yet.** The role `veyora_api` for the server, and Row Level Security on every table.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
 
 ### Tests
@@ -145,6 +173,7 @@ Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integ
 | 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
 | 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
+| Supabase preparation | 281 of 281; unit 25 of 25 | 4 | Every integration test now runs the server as the restricted role |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
 Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. Checkout and orders, 2026-12-31: a guest journey (66 of 66 checks, repeated 3 times; one earlier run stopped when Firefox reported a navigation as aborted, which the script now tolerates) and a customer journey (62 of 62) in Firefox, with every email caught by a local fake server. They include ended sessions, sold-out items, changed fees, lost answers, an outage and someone else's order. Admin, 2026-12-31: products, categories and stock (69 of 69) and orders, delivery and access (96 of 96), in the same way. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
@@ -165,8 +194,7 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
 - **Before launch:** nobody can be contacted through the site. The mock form was removed, and the contact page says so. Some API messages still say "Please contact us".
 - Only Firefox was tested. Chrome and Safari were not.
-- **Before real photos are uploaded:** remove photo metadata such as location. Designed, not implemented; it needs one new dependency (`sharp`).
-- **Before launch:** clean-up of unused uploads, and a separate database role for the API. Designed, not implemented.
+- **Before launch:** clean-up of unused uploads. Designed, not implemented.
 - **Not protected:** if two administrators edit the same product or category at once, the last save overwrites the other without a warning, because they have no version. Orders, delivery and stock are protected.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
