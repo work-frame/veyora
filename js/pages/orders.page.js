@@ -5,28 +5,25 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
+import { createPagination } from '../components/pagination.js';
+import { createLostLinkForm, createPaymentBadge, createStatusBadge, createTestBadge } from '../components/order-parts.js';
 import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
 import { authService } from '../services/auth.service.js';
 import { orderService } from '../services/order.service.js';
-import { el, replaceContent, formatNaira, formatDate, resolveAssetUrl, responsiveImageSrcSet, imageErrorHandler } from '../core/dom.js';
-
-const STATUS_BADGE = {
-  pending: 'badge--warning',
-  confirmed: 'badge--info',
-  processing: 'badge--info',
-  shipped: 'badge--brand',
-  delivered: 'badge--success',
-  cancelled: 'badge--danger',
-};
+import { el, replaceContent, formatNaira, formatDate, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../core/dom.js';
 
 let statusFilter = '';
+let page = 1;
+let latestRequest = 0;
 
 async function renderOrders() {
   const root = document.getElementById('orders-root');
   if (!root) return;
 
+  const request = (latestRequest += 1);
   const userRes = await authService.getCurrentUser();
+  if (request !== latestRequest) return;
   if (!userRes.ok) {
     replaceContent(root, createErrorState({ message: userRes.error?.message, onRetry: renderOrders }));
     return;
@@ -42,13 +39,21 @@ async function renderOrders() {
         message: 'Your order history and delivery updates appear here once you sign in.',
         actionLabel: 'Sign In',
         actionHref: './login.html?next=./orders.html',
-      })
+      }),
+      createLostLinkForm()
     );
     return;
   }
 
-  const res = await orderService.listMyOrders({ status: statusFilter });
-  const orders = res.ok ? res.data.items : [];
+  const res = await orderService.listMyOrders({ status: statusFilter, page });
+  if (request !== latestRequest) return; // Another filter was chosen meanwhile.
+  if (!res.ok) {
+    // If the session has just ended, asking again shows the way to sign in.
+    if (res.error.code === 'UNAUTHENTICATED') return renderOrders();
+    replaceContent(root, createErrorState({ message: res.error.message, onRetry: renderOrders }));
+    return;
+  }
+  const orders = res.data.items;
 
   const onSignOut = async () => {
     const signOutRes = await authService.signOut();
@@ -75,6 +80,7 @@ async function renderOrders() {
     [
       ['', 'All'],
       ['pending', 'Pending'],
+      ['confirmed', 'Confirmed'],
       ['processing', 'Processing'],
       ['shipped', 'Shipped'],
       ['delivered', 'Delivered'],
@@ -84,9 +90,11 @@ async function renderOrders() {
         'button',
         {
           type: 'button',
+          'aria-pressed': String(statusFilter === val),
           className: statusFilter === val ? 'btn btn--primary btn--sm' : 'btn btn--secondary btn--sm',
           onClick: () => {
             statusFilter = val;
+            page = 1;
             renderOrders();
           },
         },
@@ -119,27 +127,21 @@ async function renderOrders() {
                 el('div', { className: 'font-mono text-sm', style: { fontWeight: '700' } }, order.orderNumber),
                 el('div', { className: 'text-xs text-muted' }, `Placed ${formatDate(order.createdAt)}`)
               ),
-              el(
-                'span',
-                { className: `badge ${STATUS_BADGE[order.status] || 'badge--neutral'}` },
-                order.status.charAt(0).toUpperCase() + order.status.slice(1)
-              )
+              el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order.paymentStatus))
             ),
             el(
               'div',
               { className: 'order-card__thumbs' },
-              (order.items || []).slice(0, 4).map((item) =>
-                el('img', {
+              order.items.slice(0, 4).map((item) =>
+                imageOrFallback(item.imageUrlSnapshot, [item.nameSnapshot, formatOptions(item.options)].filter(Boolean).join(', '), {
                   src: resolveAssetUrl(item.imageUrlSnapshot),
-                  alt: item.nameSnapshot,
                   width: 48,
                   height: 60,
                   srcset: responsiveImageSrcSet(item.imageUrlSnapshot, [160, 320]),
                   sizes: '48px',
-                  onError: imageErrorHandler(`${item.nameSnapshot} image unavailable`),
                 })
               ),
-              el('span', { className: 'text-xs text-secondary' }, `${order.itemCount || order.items?.length || 0} item(s)`)
+              el('span', { className: 'text-xs text-secondary' }, `${order.itemCount} ${order.itemCount === 1 ? 'item' : 'items'}`)
             ),
             el(
               'div',
@@ -151,13 +153,19 @@ async function renderOrders() {
         )
       );
 
+  const { total, totalPages, pageSize } = res.data;
+  const pagination = orders.length === 0 ? null : createPagination({
+    page: res.data.page, totalPages, total, pageSize,
+    onPageChange: (next) => { page = next; renderOrders(); window.scrollTo({ top: 0 }); },
+  });
+
   replaceContent(
     root,
     el(
       'div',
       { className: 'account-layout' },
       nav,
-      el('div', { className: 'stack', style: { '--stack-gap': '1.25rem', minWidth: '0' } }, filters, list)
+      el('div', { className: 'stack', style: { '--stack-gap': '1.25rem', minWidth: '0' } }, filters, list, pagination)
     )
   );
 }

@@ -29,35 +29,6 @@ export const MOCK_CUSTOMERS = [
   },
 ];
 
-export const MOCK_ADDRESSES = [
-  {
-    id: 'addr-1',
-    userId: 'usr-demo',
-    label: 'Home',
-    recipientName: 'Amina Okonkwo (Demo)',
-    phone: '0803 000 0001',
-    street: '14 Admiralty Way (Sample Address)',
-    landmark: 'Near Central Roundabout',
-    city: 'Lekki Phase 1',
-    state: 'Lagos',
-    isDefault: true,
-    createdAt: '2026-12-01T10:00:00Z',
-  },
-  {
-    id: 'addr-2',
-    userId: 'usr-demo',
-    label: 'Office',
-    recipientName: 'Amina Okonkwo (Demo)',
-    phone: '0803 000 0001',
-    street: '22 Shehu Shagari Way (Sample Address)',
-    landmark: 'Opposite Unity Plaza',
-    city: 'Maitama',
-    state: 'FCT - Abuja',
-    isDefault: false,
-    createdAt: '2026-12-04T14:20:00Z',
-  },
-];
-
 export const MOCK_ORDERS = [
   {
     id: 'ord-preview-1',

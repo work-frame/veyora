@@ -12,6 +12,7 @@ import { icon } from '../components/icons.js';
 import { authService } from '../services/auth.service.js';
 import { addressService } from '../services/address.service.js';
 import { orderService } from '../services/order.service.js';
+import { createStatusBadge, createTestBadge } from '../components/order-parts.js';
 import { el, replaceContent, formatNaira, formatDate } from '../core/dom.js';
 
 function buildAccountNav(active, onSignOut) {
@@ -27,19 +28,20 @@ function buildAccountNav(active, onSignOut) {
 
 function openAddressModal(existing, onSaved) {
   const isEdit = Boolean(existing);
-  const labelInput = el('input', { type: 'text', className: 'input', value: existing?.label || '', placeholder: 'e.g. Home, Office' });
-  const recipientInput = el('input', { type: 'text', className: 'input', value: existing?.recipientName || '', placeholder: 'Recipient full name' });
-  const phoneInput = el('input', { type: 'tel', className: 'input', value: existing?.phone || '', placeholder: '0803 123 4567' });
-  const streetInput = el('input', { type: 'text', className: 'input', value: existing?.street || '', placeholder: 'Street address' });
-  const landmarkInput = el('input', { type: 'text', className: 'input', value: existing?.landmark || '', placeholder: 'Optional landmark' });
-  const cityInput = el('input', { type: 'text', className: 'input', value: existing?.city || '', placeholder: 'City / Town / LGA' });
+  const labelInput = el('input', { id: 'addr-label', type: 'text', className: 'input', value: existing?.label || '', placeholder: 'e.g. Home, Office' });
+  const recipientInput = el('input', { id: 'addr-recipient', type: 'text', className: 'input', value: existing?.recipientName || '', placeholder: 'Recipient full name' });
+  const phoneInput = el('input', { id: 'addr-phone', type: 'tel', className: 'input', value: existing?.phone || '', placeholder: '0803 123 4567' });
+  const streetInput = el('input', { id: 'addr-street', type: 'text', className: 'input', value: existing?.street || '', placeholder: 'Street address' });
+  const landmarkInput = el('input', { id: 'addr-landmark', type: 'text', className: 'input', value: existing?.landmark || '', placeholder: 'Optional landmark' });
+  const cityInput = el('input', { id: 'addr-city', type: 'text', className: 'input', value: existing?.city || '', placeholder: 'City / Town / LGA' });
   const stateSelect = el(
     'select',
-    { className: 'select' },
+    { id: 'addr-state', className: 'select' },
     NIGERIAN_STATES.map((st) => el('option', { value: st, selected: st === (existing?.state || 'Lagos') }, st))
   );
   const defaultCheck = el('input', { type: 'checkbox', checked: Boolean(existing?.isDefault) });
-  const errBox = el('div', { className: 'alert alert--danger text-xs', hidden: true });
+  const errBox = el('div', { className: 'alert alert--danger text-xs', role: 'alert', hidden: true });
+  let isSaving = false;
 
   const form = el(
     'form',
@@ -49,6 +51,8 @@ function openAddressModal(existing, onSaved) {
       novalidate: true,
       onSubmit: async (event) => {
         event.preventDefault();
+        if (isSaving) return; // A second click must not save the address twice.
+        isSaving = true;
         const payload = {
           label: labelInput.value,
           recipientName: recipientInput.value,
@@ -62,6 +66,7 @@ function openAddressModal(existing, onSaved) {
         const res = isEdit
           ? await addressService.updateAddress(existing.id, payload)
           : await addressService.createAddress(payload);
+        isSaving = false;
         if (!res.ok) {
           errBox.hidden = false;
           replaceContent(errBox, Object.values(res.error?.fieldErrors || {})[0] || res.error?.message || 'Check your inputs.');
@@ -73,13 +78,13 @@ function openAddressModal(existing, onSaved) {
       },
     },
     errBox,
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Label'), labelInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Recipient Name'), recipientInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Phone Number'), phoneInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Street Address'), streetInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'Landmark (optional)'), landmarkInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'City / Town'), cityInput),
-    el('div', { className: 'field' }, el('label', { className: 'field__label' }, 'State'), stateSelect),
+    el('div', { className: 'field' }, el('label', { for: 'addr-label', className: 'field__label' }, 'Label'), labelInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-recipient', className: 'field__label' }, 'Recipient Name'), recipientInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-phone', className: 'field__label' }, 'Phone Number'), phoneInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-street', className: 'field__label' }, 'Street Address'), streetInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-landmark', className: 'field__label' }, 'Landmark (optional)'), landmarkInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-city', className: 'field__label' }, 'City / Town'), cityInput),
+    el('div', { className: 'field' }, el('label', { for: 'addr-state', className: 'field__label' }, 'State'), stateSelect),
     el('label', { className: 'checkbox' }, defaultCheck, el('span', {}, 'Set as default delivery address'))
   );
 
@@ -122,8 +127,15 @@ async function renderAccount() {
     addressService.listAddresses(),
     orderService.listMyOrders({ pageSize: 3 }),
   ]);
-  const addresses = addrRes.ok ? addrRes.data : [];
-  const recentOrders = ordersRes.ok ? ordersRes.data.items : [];
+  const failed = [addrRes, ordersRes].find((res) => !res.ok);
+  if (failed) {
+    // If the session has just ended, asking again shows the way to sign in.
+    if (failed.error.code === 'UNAUTHENTICATED') return renderAccount();
+    replaceContent(root, createErrorState({ message: failed.error.message, onRetry: renderAccount }));
+    return;
+  }
+  const addresses = addrRes.data;
+  const recentOrders = ordersRes.data.items;
 
   const nameInput = el('input', { id: 'acc-name', type: 'text', className: 'input', value: user.fullName || '' });
   const phoneInput = el('input', { id: 'acc-phone', type: 'tel', className: 'input', value: user.phone || '', placeholder: '0803 123 4567' });
@@ -147,7 +159,7 @@ async function renderAccount() {
     },
     el('div', { className: 'cluster', style: { justifyContent: 'space-between' } }, el('h2', { className: 'h3' }, 'Profile Details')),
     el('div', { className: 'field' }, el('label', { for: 'acc-name', className: 'field__label' }, 'Full Name'), nameInput),
-    el('div', { className: 'field' }, el('label', { for: 'acc-email', className: 'field__label' }, 'Email Address'), emailInput, el('p', { className: 'field__hint' }, 'Email changes require backend verification.')),
+    el('div', { className: 'field' }, el('label', { for: 'acc-email', className: 'field__label' }, 'Email Address'), emailInput, el('p', { className: 'field__hint' }, 'Your email address cannot be changed here.')),
     el('div', { className: 'field' }, el('label', { for: 'acc-phone', className: 'field__label' }, 'Phone Number'), phoneInput),
     el('div', {}, el('button', { type: 'submit', className: 'btn btn--primary' }, 'Save Changes'))
   );
@@ -190,8 +202,9 @@ async function renderAccount() {
                         type: 'button',
                         className: 'text-link text-xs',
                         onClick: async () => {
-                          await addressService.setDefaultAddress(addr.id);
-                          showToast('Default address updated.', 'success');
+                          const res = await addressService.setDefaultAddress(addr.id);
+                          if (res.ok) showToast('Default address updated.', 'success');
+                          else showToast(res.error.message, 'error');
                           renderAccount();
                         },
                       },
@@ -211,8 +224,9 @@ async function renderAccount() {
                         confirmLabel: 'Delete',
                       });
                       if (yes) {
-                        await addressService.deleteAddress(addr.id);
-                        showToast('Address deleted.', 'info');
+                        const res = await addressService.deleteAddress(addr.id);
+                        if (res.ok) showToast('Address deleted.', 'info');
+                        else showToast(res.error.message, 'error');
                         renderAccount();
                       }
                     },
@@ -252,6 +266,8 @@ async function renderAccount() {
               el(
                 'div',
                 { className: 'cluster' },
+                createTestBadge(o),
+                createStatusBadge(o.status),
                 el('span', { className: 'text-sm tabular-nums', style: { fontWeight: '600' } }, formatNaira(o.totalKobo)),
                 el('a', { href: `./order.html?id=${encodeURIComponent(o.id)}`, className: 'btn btn--secondary btn--sm' }, 'Details')
               )

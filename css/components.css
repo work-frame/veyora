@@ -1180,3 +1180,21 @@ dialog.modal::backdrop {
 .product-card { transition: border-color var(--dur-base) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard), transform var(--dur-base) var(--ease-editorial); }
 .product-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-4px); }
 .category-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+
+/* The same size as the small pictures it stands in for. */
+.checkout-mini-item .image-fallback,
+.order-card__thumbs .image-fallback,
+.order-line-item .image-fallback {
+  width: 48px;
+  height: 60px;
+  min-height: 0;
+  padding: 2px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  font-size: 0.625rem;
+}
+
+.order-line-item .image-fallback {
+  width: 60px;
+  height: 75px;
+}

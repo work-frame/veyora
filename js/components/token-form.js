@@ -5,7 +5,7 @@
 import { replaceContent } from '../core/dom.js';
 
 /** Reads the token, then removes it from the address bar and history. */
-function takeToken() {
+export function takeToken() {
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
   if (token) window.history.replaceState(null, '', window.location.pathname);
   return token;

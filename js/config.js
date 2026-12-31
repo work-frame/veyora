@@ -9,10 +9,11 @@ export const CONFIG = Object.freeze({
   appName: 'Veyora',
   tagline: 'Everything You Need. All in One Place.',
 
-  // Checkout, orders, addresses, contact and admin data still use the mock store (see docs/frontend-integration.md).
+  // Contact and admin data still use the mock store (see docs/frontend-integration.md).
   dataSource: 'mock',
 
   // Catalogue and cart, together: a mock cart cannot hold real products. 'api' or 'mock'.
+  // Checkout, addresses and orders have no mock.
   shopSource: 'api',
 
   // 'api' = real accounts through the backend. 'mock' = preview without a backend.
@@ -31,27 +32,8 @@ export const CONFIG = Object.freeze({
     hoursDisplay: 'Mon – Sat, 9:00 AM – 6:00 PM WAT (TBD)',
   }),
 
-  // TEMP DEFAULT: Payment method options shown in checkout UI design (no live processing in Phase 1)
-  paymentMethods: Object.freeze([
-    {
-      id: 'online_card_transfer',
-      label: 'Card, Transfer or USSD (TBD Provider)',
-      description: 'Online payment gateway integration pending backend confirmation.',
-    },
-    {
-      id: 'bank_transfer',
-      label: 'Direct Bank Transfer',
-      description: 'Bank details will be provided after backend order confirmation.',
-    },
-    {
-      id: 'pay_on_delivery',
-      label: 'Pay on Delivery (Eligibility TBD)',
-      description: 'Availability depends on delivery state and order value.',
-    },
-  ]),
-
-  // TEMP DEFAULT: Single-page announcement text
-  announcement: 'Nationwide delivery across Nigeria · Easy returns policy (final terms TBD)',
+  // Promise nothing here that is not decided: delivery areas (D5b) and returns (D24) are not.
+  announcement: 'Veyora is being prepared for launch · Real orders and payments are not accepted yet',
 
   // Storage keys (non-sensitive client UX only)
   storageKeys: Object.freeze({

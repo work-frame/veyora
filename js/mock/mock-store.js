@@ -1,17 +1,14 @@
 /**
  * Client-Side Mock Database Store (DEVELOPMENT PREVIEW ONLY)
  *
- * Persists mock CRUD edits (products, categories, inventory, orders, addresses,
- * and demo session) in localStorage so the entire frontend can be tested end-to-end
- * before Claude Code connects Supabase.
- *
- * Replace completely with js/adapters/supabase/ in integration phase.
+ * Persists mock edits in localStorage for the parts that do not use the API yet:
+ * the admin pages and the contact form. Also serves the offline preview of the shop.
  */
 
 import { readStorage, writeStorage, removeStorage } from '../core/storage.js';
 import { MOCK_CATEGORIES } from './categories.mock.js';
 import { MOCK_PRODUCTS } from './products.mock.js';
-import { MOCK_ORDERS, MOCK_CUSTOMERS, MOCK_ADDRESSES } from './orders.mock.js';
+import { MOCK_ORDERS, MOCK_CUSTOMERS } from './orders.mock.js';
 
 // Bumped after the catalog imagery migration so stale preview fixtures cannot
 // keep serving the retired SVG artwork from localStorage.
@@ -28,10 +25,8 @@ function seed() {
     products: clone(MOCK_PRODUCTS),
     orders: clone(MOCK_ORDERS),
     customers: clone(MOCK_CUSTOMERS),
-    addresses: clone(MOCK_ADDRESSES),
     contactMessages: [],
     inventoryLog: [],
-    nextOrderSeq: 5,
   };
 }
 

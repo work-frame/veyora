@@ -181,5 +181,4 @@ The order rules are not relaxed: a test order follows the existing path of an or
 
 The login and admin-page weaknesses found in Phase 0 are fixed. The admin **data** is still mock data in the browser. The mock product form's habit of overwriting stock is already prevented in the real API (see Phase 3 above).
 
-- `getMyOrderById` returns any order to anyone who has its ID or number.
 - Admins can set any order or payment status, including marking an unpaid online order as paid.

@@ -9,7 +9,7 @@
 
 ## Backend Progress
 
-**Current phase:** Phase 7 (customer frontend integration). The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
+**Current phase:** Phase 7 (customer frontend integration) is complete except the contact form, which has no API. Phase 8 (admin) is next. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
 **Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. All states are off, and no area, method, fee or number of days exists; those are the owner's decisions.
 
@@ -25,7 +25,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. The list of real payment methods is still empty.
 
-**Exact next action:** connect checkout, orders, guest links and addresses, and build `cancel-order.html` (Phase 7). The catalogue and cart were connected on 2026-12-31. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
+**Exact next action:** connect the admin pages (Phase 8). All customer pages except the contact form were connected on 2026-12-31, including `cancel-order.html`. Target for a complete demonstration with test orders: 2027-01-03. Phase 6 (payments) needs decisions D6, D11, D18 and D19 first.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
@@ -46,7 +46,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 | 4 Cart | Complete, and connected to the storefront |
 | 5 Checkout and orders | Complete (backend); see the checkpoints above |
 | 6 Payments | Not started; provider needs approval |
-| 7 Customer frontend integration | In progress: authentication, catalogue and cart are connected. Checkout, orders, addresses and contact still use mock data. |
+| 7 Customer frontend integration | Complete except the contact form, which has no API and still uses mock data |
 | 8 Admin frontend integration | Access check only; admin data is still mock |
 | 9 Full QA | Not started |
 | 10 Deployment preparation | Not started |
@@ -56,8 +56,8 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 | # | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | D5b | Which states and areas do you deliver to? | None: depends on your agreements | Launch |
-| D5c | Which delivery methods, and is express real? | None: the current page's options are invented | Launch |
-| D5d | Fee and delivery days for each area and method | None: today's figures are invented | Launch |
+| D5c | Which delivery methods, and is express real? | None. The development options are invented. | Launch |
+| D5d | Fee and delivery days for each area and method | None. The development figures are invented. | Launch |
 | D5g | Which carriers? | None; typed on each order, so not needed by the software | Launch |
 | D24, D25, D30 | Refund policy; no collection from a shop; smallest launch | As designed; the refund policy needs a lawyer's answers | Launch |
 | D26 | How long to wait for a customer who does not answer about their address? | 5 working days is only a suggestion | Handling orders |
@@ -127,7 +127,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 ### Tests
 
-Latest full run, 2026-12-31, after test orders and the catalogue and cart integration: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 8 of 8, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
+Latest full run, 2026-12-31, after checkout and customer orders: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 12 of 12, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 
 | Phase | Integration tests | Protections broken on purpose, all caught | Also checked |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Latest full run, 2026-12-31, after test orders and the catalogue and cart integr
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
-Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
+Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. Checkout and orders, 2026-12-31: a guest journey (66 of 66 checks, repeated 3 times; one earlier run stopped when Firefox reported a navigation as aborted, which the script now tolerates) and a customer journey (62 of 62) in Firefox, with every email caught by a local fake server. They include ended sessions, sold-out items, changed fees, lost answers, an outage and someone else's order. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
 
 ### Phase 3 audit, 2026-12-27
 
@@ -160,7 +160,9 @@ Six defects were found and fixed, each with a test that fails on the old code:
 
 ### Known issues and risks
 
-- **Before launch:** the storefront promises "Nationwide delivery" and an "Easy returns policy". Neither is confirmed; see D5b.
+- **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
+- **Before launch:** the contact form has no backend. It keeps the message only in the visitor's browser, says so, and nobody receives it. Order pages link to it for help. Build it or hide it.
+- Only Firefox was tested. Chrome and Safari were not.
 - **Before real photos are uploaded:** remove photo metadata such as location. Designed, not implemented; it needs one new dependency (`sharp`).
 - **Before launch:** clean-up of unused uploads, and a separate database role for the API. Designed, not implemented.
 - Mock-frontend problems found in review: `docs/security.md` and `docs/frontend-integration.md`.
@@ -209,8 +211,8 @@ These defaults keep Phase 1 moving cleanly and can be changed in one place (`js/
 | Decision | Temporary Default | Where Configured | Needs Later Decision? |
 | --- | --- | --- | --- |
 | Currency storage & display | Integer `kobo` (`priceKobo`); whole Naira display (`₦15,000`) when kobo remainder is `0`, 2 decimals otherwise | `js/config.js`, `js/core/dom.js` (`formatNaira`) | No; the API uses the same |
-| Data source mode | The API for accounts (`CONFIG.authSource`) and for catalogue and cart (`CONFIG.shopSource`); fixtures in `js/mock/` for the rest (`CONFIG.dataSource`) | `js/config.js` | No; switched service by service in Phases 7 and 8 |
-| Payment methods list | Placeholder labels (Online Card/Transfer/USSD, Bank Transfer, Pay on Delivery) — no live processing | `js/config.js` (`CONFIG.paymentMethods`) | Yes (choose gateway & eligibility) |
+| Data source mode | The API for accounts (`CONFIG.authSource`), for catalogue and cart (`CONFIG.shopSource`), and always for checkout, orders and addresses; fixtures in `js/mock/` for admin data and contact (`CONFIG.dataSource`) | `js/config.js` | No; switched service by service in Phases 7 and 8 |
+| Payment methods list | From the API's quote. Empty in the real shop until a method is approved. | `backend/src/modules/orders/payment-methods.ts` | Yes (D6) |
 | Guest cart persistence | On the server, found by an `HttpOnly` cookie | `js/services/cart.api.js` | No; merged into the account's cart after login |
 | Product image fit | `object-fit: cover` inside `4:5` neutral container (`data-fit="contain"` supported) | `css/components.css`, `js/components/product-card.js` | Yes (confirm electronics framing) |
 | Add-to-cart interaction | Toast notification + header cart badge update; header cart icon opens mini-cart drawer | `js/components/product-card.js`, `js/components/header.js` | Optional confirmation |

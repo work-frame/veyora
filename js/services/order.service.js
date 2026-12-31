@@ -1,43 +1,49 @@
 /**
- * Customer Order Service (Mock Adapter using mock-store)
+ * Orders of signed-in customers, and of guests by emailed link.
+ * Tokens travel only in request bodies, so they reach no log.
  */
 
-import { getMockDb, getMockSession } from '../mock/mock-store.js';
-import { ok, fail } from '../mock/mock-client.js';
+import { apiRequest } from '../core/api-client.js';
+import { buildUrl } from '../core/url.js';
+
+const pathOf = (id) => `/orders/${encodeURIComponent(id)}`;
 
 export const orderService = {
   async listMyOrders({ status = '', page = 1, pageSize = 10 } = {}) {
-    const db = getMockDb();
-    const session = getMockSession();
-
-    // When signed in as demo/registered user, show their orders; otherwise show empty list
-    let list = session
-      ? db.orders.filter((o) => o.userId === session.userId || o.customerEmail.toLowerCase() === session.user.email.toLowerCase())
-      : [];
-
-    if (status) {
-      list = list.filter((o) => o.status === status);
-    }
-    list = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-    const total = list.length;
-    const totalPages = Math.max(1, Math.ceil(total / pageSize));
-    const safePage = Math.min(Math.max(1, page), totalPages);
-    const start = (safePage - 1) * pageSize;
-
-    return ok({
-      items: list.slice(start, start + pageSize),
-      total,
-      page: safePage,
-      pageSize,
-      totalPages,
-    });
+    return apiRequest('GET', buildUrl('/orders', { status, page, pageSize }));
   },
 
+  /** Also for a guest whose browser placed the order or opened its link. */
   async getMyOrderById(id) {
-    const db = getMockDb();
-    const order = db.orders.find((o) => o.id === id || o.orderNumber === id);
-    if (!order) return fail('NOT_FOUND', 'Order not found.');
-    return ok(order);
+    return apiRequest('GET', pathOf(id));
+  },
+
+  async cancelMyOrder(id) {
+    return apiRequest('POST', `${pathOf(id)}/cancel`, { confirm: true });
+  },
+
+  /** Guest: exchanges an emailed link for the order. This browser can then open it for 24 hours. */
+  async openByLink(token) {
+    return apiRequest('POST', '/orders/access', { token });
+  },
+
+  /** Guest: the answer never says whether such an order exists. */
+  async requestLink({ orderNumber, email }) {
+    return apiRequest('POST', '/orders/access/request', { orderNumber, email });
+  },
+
+  /** Guest: only sends an email with a link to confirm. */
+  async requestCancellation(id) {
+    return apiRequest('POST', `${pathOf(id)}/cancel-request`);
+  },
+
+  /** Guest: what a cancellation link is about. Changes nothing. */
+  async checkCancellation(token) {
+    return apiRequest('POST', '/orders/cancel-check', { token });
+  },
+
+  /** Guest: works once. */
+  async confirmCancellation(token) {
+    return apiRequest('POST', '/orders/cancel-confirm', { token, confirm: true });
   },
 };

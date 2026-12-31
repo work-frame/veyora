@@ -1,12 +1,10 @@
 # Frontend Integration Plan
 
-**Integrated:** authentication, catalogue and cart (home, shop, product, cart, header, footer). Checkout, orders, addresses, contact and all admin pages still use mock data.
+**Integrated:** every customer page except the contact form: authentication, catalogue, cart, checkout, orders, guest links, cancelling and saved addresses. The data of all admin pages is still mock. **The contact form has no backend:** its messages stay in the visitor's browser and reach nobody. Only Firefox was tested; Chrome and Safari were not.
 
-**API ready to connect:** admin products, categories and inventory (Phase 3); delivery areas and options, delivery administration, saved addresses, quotes, orders, guest order links and admin orders (Phase 5). No real order can be placed until a payment method is approved; in development, test orders can (`backend/README.md`). Pages must show `isTestOrder`. **No API yet:** payments, contact, admin customers and dashboard.
+**API ready to connect:** admin products, categories and inventory (Phase 3); delivery administration and admin orders (Phase 5). No real order can be placed until a payment method is approved; in development, test orders can (`backend/README.md`). Pages must show `isTestOrder`. **No API yet:** payments, contact, admin customers and dashboard.
 
-The site must now be opened through the backend (`npm run dev`, then http://localhost:4000). To preview it without one, set `authSource` and `shopSource` to `'mock'` in `js/config.js`.
-
-**Until checkout is connected,** its button places no order and says so, because the cart now holds real products.
+The site must now be opened through the backend (`npm run dev`, then http://localhost:4000). Browsing can be previewed without one by setting `authSource` and `shopSource` to `'mock'` in `js/config.js`. Checkout, orders and addresses have no mock any more.
 
 ## Current structure
 
@@ -17,9 +15,9 @@ Pages and components call eight service modules. Only those services use the moc
 | `auth` (**now API**) | customers, session | header, admin shell, login, register, account, orders, checkout |
 | `catalog` (**now API**) | products, categories | header, footer, home, shop, product, about, design-system |
 | `cart` (**now API**) | separate `localStorage` cart; products | header, product card, product, cart, checkout |
-| `address` | addresses | account, checkout |
-| `checkout` | orders, stock, cart | checkout |
-| `order` | orders | orders, order, account |
+| `address` (**now API, no mock**) | | account, checkout |
+| `checkout` (**now API, no mock**) | | checkout |
+| `order` (**now API, no mock**) | | orders, order, cancel-order, account |
 | `contact` | contact messages | contact |
 | `admin` | everything | all eight admin pages |
 
@@ -31,25 +29,21 @@ Exceptions: `admin/product-form.page.js` and `admin/categories.page.js` import `
 2. Give each service its own setting. `authSource` covers accounts, `shopSource` the catalogue and cart together; `dataSource` still covers the rest.
 3. Switch one service at a time, keeping its method names. Keep the mock until the real version passes its tests.
 
-**Temporary bridge:** `js/services/auth.api.js` copies the signed-in user's profile (no credential) into the mock session, so the mock address book and orders still work. Remove it when addresses, checkout and orders use the API.
+Order: auth, catalogue, product detail, cart, checkout, orders, account and addresses (all done), admin products, admin inventory, admin orders.
 
-Order: auth, catalogue, product detail and cart (all done), checkout, orders, account and addresses, admin products, admin inventory, admin orders.
-
-Mock data is shared between services, so switching only some of them can mix sources: a mock cart cannot find real product IDs, for example. That is why catalogue and cart have one setting. Checkout and orders must also be switched together.
+Mock data is shared between services, so switching only some of them can mix sources: a mock cart cannot find real product IDs, for example. That is why catalogue and cart have one setting.
 
 ## Page changes that integration needs
 
 | Where | Problem | Change |
 | --- | --- | --- |
-| Orders, admin lists, checkout (account and orders sign-in check done) | A failed request looks like "no orders" or "your cart is empty" | Show the existing error state |
+| Admin lists | A failed request looks like an empty list | Show the existing error state |
 | Admin product delete and status buttons | The result is ignored, so failure shows a success message | Check the result |
 | Admin orders, customers, inventory | Load every record | Use the existing pagination component; take inventory counts from the API |
 | Admin order | Offers every status and payment status | Offer only permitted next statuses. Payment status is never chosen by hand. |
 | Product form | Images are embedded as `data:` URLs | Upload the file to `POST /admin/images`, then save its `storageKey` |
 | Product form | Sends stock with every save | Send opening stock only when creating; afterwards use a stock adjustment. The API refuses `stockQty` on edit. |
 | Product form, product page | No way to define or choose sizes and colours | Add an option editor in the existing style (the product page has its picker) |
-| Checkout | Discontinued items vanish silently | Show items whose `status` is `unavailable` with only a remove button; their prices are `null` |
-| Checkout | Does not show the chosen size or colour | Show `options` under the name |
 | Admin inventory | One row per product; subtracting too much stops at 0 | One row per variant. Send `expectedQty` with `set`, and show the 409 message. |
 | Admin product delete | Always says "deleted" | Read `outcome`: it may have been archived |
 | Order page | No payment retry or pending state | Add it in the existing style, with Phase 6 |
@@ -57,7 +51,7 @@ Mock data is shared between services, so switching only some of them can mix sou
 
 `resolveAssetUrl()` needs no change: the API returns full image addresses.
 
-Checkout and order pages have their own list in `checkout-design.md`, section 21. Pages must not add VAT; for the wording, see Delivery below.
+Pages must not add VAT; for the wording, see Delivery below.
 
 ## Catalogue and cart
 
@@ -78,16 +72,20 @@ Checkout and order pages have their own list in `checkout-design.md`, section 21
 
 ## Delivery
 
-- The checkout page must ask for a state, then an area, then a method, and show only what `GET /delivery-areas` and `GET /delivery-options` return, including nothing. Its present methods and fees are invented.
 - Say "**Product** prices include VAT", not "Prices include VAT": whether delivery fees include it is open (D15).
-- "Nationwide delivery" and "Easy returns policy" must match what is really offered, or be changed.
+- Delivery areas and returns are not decided. The pages no longer promise "Nationwide delivery" or "Easy returns", and must not until they are.
 
-## Guest orders
+## Checkout and customer orders
 
-- `order.html#token=...`: send the token to `POST /orders/access`, remove it from the address bar, then show the order. The page now knows only `?id=`.
-- **New page, `cancel-order.html#token=...`**: show the result of `POST /orders/cancel-check`, and cancel only when the guest presses a button. Order emails already link to it, so it must exist before real orders.
-- A form for a lost link: order number and email.
-- Show "Cancel" only if `canCancel` is true. For a guest it calls `cancel-request` and says that an email is on its way.
+- Everything about cost comes from `POST /checkout/quote`. The page asks for state, area and method, and offers only what the API returns. A named area is never chosen for the customer.
+- If price, fee or stock changed, the order is refused, the page shows the new quote, and the customer must press the button again.
+- The same order keeps its `Idempotency-Key` until it changes, so a lost answer or a second click never places it twice.
+- If the session ends during checkout, no order is placed and the page asks to sign in again.
+- `order.html` opens an order by `?id=`, or by `#token=` from a guest's email. The token is removed from the address bar and sent only in the body.
+- Opening an emailed link ends the access of browsers that opened the order before, by design of the API.
+- A customer cancels on the order page. A guest gets an email and confirms on `cancel-order.html`, which changes nothing until the button is pressed.
+- The page knows a guest's view by the hidden characters in the email address, because the API has no field for it.
+- `orders.html` and `order.html` have the form for a lost guest link.
 
 ## Orders for administrators
 
@@ -95,4 +93,3 @@ Checkout and order pages have their own list in `checkout-design.md`, section 21
 - New on that page: dispatch details, address and email correction, revised arrangement, notes as a list, history, emails with "Send again", and "End guest access".
 - On 409 with `fieldErrors.version`, reload the order and say that it was changed.
 - `admin/orders.html`: `GET /admin/orders` is paged. Add filters for failed emails and refunds due.
-- Customer order page: show carrier, tracking number and `deliveryArrangements` beside the original terms.

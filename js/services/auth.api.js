@@ -4,22 +4,10 @@
 
 import { apiRequest } from '../core/api-client.js';
 import { emit } from '../core/events.js';
-import { getMockSession, setMockSession } from '../mock/mock-store.js';
+import { removeStorage } from '../core/storage.js';
 
-/**
- * TEMPORARY: addresses, checkout and orders still use mock data keyed by the mock
- * session, so mirror who is signed in. Holds no credential and grants no access.
- * Remove once those services use the API.
- */
-function mirrorToMockSession(user) {
-  if (user) setMockSession({ userId: user.id, user, isMockSession: true });
-  else if (getMockSession()) setMockSession(null);
-}
-
-function userChanged(user) {
-  mirrorToMockSession(user);
-  emit('auth:changed', user);
-}
+// Earlier versions kept a copy of the customer's name, email and phone here.
+removeStorage('veyora_mock_session_v1');
 
 function mismatch() {
   return {
@@ -41,13 +29,12 @@ export const apiAuthService = {
   async getCurrentUser() {
     const res = await apiRequest('GET', '/auth/session');
     if (!res.ok) return res;
-    mirrorToMockSession(res.data.user);
     return { ok: true, data: res.data.user, error: null };
   },
 
   async signIn({ email, password }) {
     const res = await apiRequest('POST', '/auth/login', { email, password });
-    if (res.ok) userChanged(res.data);
+    if (res.ok) emit('auth:changed', res.data);
     return res;
   },
 
@@ -59,13 +46,13 @@ export const apiAuthService = {
 
   async confirmRegistration({ token, password }) {
     const res = await apiRequest('POST', '/auth/register/confirm', { token, password });
-    if (res.ok) userChanged(res.data);
+    if (res.ok) emit('auth:changed', res.data);
     return res;
   },
 
   async signOut() {
     const res = await apiRequest('POST', '/auth/logout');
-    if (res.ok) userChanged(null);
+    if (res.ok) emit('auth:changed', null);
     return res;
   },
 
@@ -76,13 +63,13 @@ export const apiAuthService = {
   async resetPassword({ token, password, confirmPassword }) {
     if (password !== confirmPassword) return mismatch();
     const res = await apiRequest('POST', '/auth/password-reset/confirm', { token, password });
-    if (res.ok) userChanged(null);
+    if (res.ok) emit('auth:changed', null);
     return res;
   },
 
   async updateProfile({ fullName, phone }) {
     const res = await apiRequest('PATCH', '/me', { fullName, phone });
-    if (res.ok) userChanged(res.data);
+    if (res.ok) emit('auth:changed', res.data);
     return res;
   },
 
