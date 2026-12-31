@@ -185,7 +185,7 @@ export async function initHeader({ activePage = '' } = {}) {
 
   // Announcement bar
   const dismissed = readStorage(CONFIG.storageKeys.announcementDismissed, false);
-  const announcementEl = dismissed
+  const announcementEl = dismissed || !CONFIG.announcement
     ? null
     : el(
         'div',

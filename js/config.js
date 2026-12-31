@@ -21,16 +21,16 @@ export const CONFIG = Object.freeze({
   currency: 'NGN',
   locale: 'en-NG',
 
-  // Placeholder brand contact details (TBD — do not replace with fabricated real details)
+  // Real details only. Whatever is null is not shown anywhere. deploy/check-launch.mjs refuses a launch without them.
   contact: Object.freeze({
-    email: 'support@veyora.example',
-    phoneDisplay: '+234 (0) 000 000 0000 (TBD)',
-    locationDisplay: 'Lagos, Nigeria (Address TBD)',
-    hoursDisplay: 'Mon – Sat, 9:00 AM – 6:00 PM WAT (TBD)',
+    email: null,
+    phone: null, // With the country code
+    address: null,
+    hours: null, // 'Monday to Friday, 9:00 to 17:00'
   }),
 
-  // Promise nothing here that is not decided: delivery areas (D5b) and returns (D24) are not.
-  announcement: 'Veyora is being prepared for launch · Real orders and payments are not accepted yet',
+  // Shown at the top of every page; null for none. Promise nothing that is not decided: delivery areas (D5b) and returns (D24) are not.
+  announcement: 'Preview: Veyora is being prepared for launch, and its products are samples',
 
   // Storage keys (non-sensitive client UX only)
   storageKeys: Object.freeze({

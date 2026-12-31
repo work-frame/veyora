@@ -18,17 +18,17 @@ const VALUES = [
   {
     iconName: 'grid',
     title: 'All in One Place',
-    desc: 'Six organized departments so shoppers can pick up practical essentials without jumping across cluttered tabs.',
+    desc: 'Practical essentials from several departments, in one cart and one delivery.',
   },
   {
     iconName: 'shield',
     title: 'Security First',
-    desc: 'Sensitive checkout verification, pricing, inventory, and access control belong strictly on the backend server.',
+    desc: 'Prices, stock and totals are checked again when you order, and your password is never stored as text.',
   },
   {
     iconName: 'truck',
     title: 'Built for Nigeria',
-    desc: 'Lightweight mobile-first pages, Nigerian phone and state address support, and clear delivery estimates.',
+    desc: 'Pages that load quickly on a phone, Nigerian addresses, and clear delivery estimates.',
   },
 ];
 

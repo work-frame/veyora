@@ -1,10 +1,10 @@
 /**
  * Shared Storefront Footer Component
- * Uses clearly labelled placeholder contact details (no fabricated real business data).
  */
 
 import { CONFIG } from '../config.js';
 import { el, replaceContent } from '../core/dom.js';
+import { getContactDetails } from './contact-details.js';
 import { catalogService } from '../services/catalog.service.js';
 
 export async function initFooter() {
@@ -15,6 +15,7 @@ export async function initFooter() {
   const catRes = await catalogService.listCategories();
   const categories = catRes.ok ? catRes.data : [];
 
+  const contact = getContactDetails();
   const footer = el(
     'footer',
     { className: 'site-footer' },
@@ -33,8 +34,7 @@ export async function initFooter() {
             el('img', { src: `${basePath}assets/brand/logo-mark.svg`, alt: '', className: 'brand-link__mark', width: 28, height: 28 }),
             el('span', {}, CONFIG.appName)
           ),
-          el('p', { className: 'site-footer__tagline' }, `${CONFIG.tagline} A clean, reliable Nigerian online store for everyday essentials.`),
-          el('p', { className: 'site-footer__note' }, 'Preview of the Veyora store. Products are samples, and no real orders or payments are accepted yet.')
+          el('p', { className: 'site-footer__tagline' }, `${CONFIG.tagline} An online store for everyday essentials in Nigeria.`)
         ),
         el(
           'div',
@@ -64,21 +64,19 @@ export async function initFooter() {
             el('li', {}, el('a', { href: `${basePath}contact.html`, className: 'site-footer__link' }, 'Contact')),
             el('li', {}, el('a', { href: `${basePath}cart.html`, className: 'site-footer__link' }, 'Shopping Cart')),
             el('li', {}, el('a', { href: `${basePath}account.html`, className: 'site-footer__link' }, 'My Account')),
-            el('li', {}, el('a', { href: `${basePath}orders.html`, className: 'site-footer__link' }, 'Order History')),
-            el('li', {}, el('a', { href: `${basePath}admin/index.html`, className: 'site-footer__link' }, 'Admin Dashboard'))
+            el('li', {}, el('a', { href: `${basePath}orders.html`, className: 'site-footer__link' }, 'Order History'))
           )
         ),
         el(
           'div',
           {},
-          el('h2', { className: 'site-footer__heading' }, 'Contact (Placeholder)'),
+          el('h2', { className: 'site-footer__heading' }, 'Contact'),
           el(
             'ul',
             { className: 'site-footer__list' },
-            el('li', { className: 'site-footer__note' }, CONFIG.contact.email),
-            el('li', { className: 'site-footer__note' }, CONFIG.contact.phoneDisplay),
-            el('li', { className: 'site-footer__note' }, CONFIG.contact.locationDisplay),
-            el('li', { className: 'site-footer__note' }, CONFIG.contact.hoursDisplay)
+            contact.length > 0
+              ? contact.map((item) => el('li', { className: 'site-footer__note' }, item.href ? el('a', { href: item.href, className: 'site-footer__link' }, item.value) : item.value))
+              : el('li', { className: 'site-footer__note' }, 'Published before the store opens')
           )
         )
       ),
@@ -86,7 +84,7 @@ export async function initFooter() {
         'div',
         { className: 'site-footer__bottom' },
         el('span', {}, `© ${new Date().getFullYear()} ${CONFIG.appName}. All rights reserved.`),
-        el('span', {}, 'Currency: Nigerian Naira (₦) · HTML5, CSS3 & Vanilla JS')
+        el('span', {}, 'Prices in Nigerian Naira (₦), VAT included')
       )
     )
   );
