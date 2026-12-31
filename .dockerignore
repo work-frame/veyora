@@ -1,0 +1,14 @@
+# Nothing reaches an image unless it is listed here.
+*
+!*.html
+!admin
+!assets
+!css
+!js
+!deploy/Caddyfile
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/tsconfig.build.json
+!backend/src
+!backend/migrations

@@ -1,0 +1,28 @@
+# HTTPS, the storefront and the way to the API. Caddy gets and renews the certificate itself.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The API sets its own headers.
+	@api path /api/* /media/*
+	handle @api {
+		request_body {
+			max_size 3MB
+		}
+		reverse_proxy {$API_ADDRESS:api:4000}
+	}
+
+	handle {
+		root * /srv
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			# File names do not change between releases, so browsers ask each time whether a file is still current.
+			Cache-Control no-cache
+			-Server
+		}
+		file_server
+	}
+}

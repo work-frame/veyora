@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express, { Router } from 'express';
 
@@ -10,6 +11,13 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
  */
 export function createFrontendRouter(): Router {
   const router = Router();
+  // The same policy as in production, so that whatever it blocks is noticed here first.
+  const policy = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(`${ROOT}deploy/Caddyfile`, 'utf8'))?.[1];
+  if (!policy) throw new Error('deploy/Caddyfile has no Content-Security-Policy.');
+  router.use((_req, res, next) => {
+    res.setHeader('Content-Security-Policy', policy);
+    next();
+  });
   for (const dir of ['admin', 'assets', 'css', 'js']) {
     router.use(`/${dir}`, express.static(`${ROOT}${dir}`, { cacheControl: false }));
   }

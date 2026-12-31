@@ -17,20 +17,31 @@
 | 1 January | Staging database and images; deployment files and content security policy; upload clean-up; contact details; warnings when two administrators edit the same product; payment method, if approved | Email service, domain, real contact details, delivery areas and fees |
 | 2 January | Full QA on staging in Firefox and Chrome, phone and desktop; restore rehearsal; final documents; deployment after approval | Final approval to push and deploy; real products and photos |
 
-| Part | State on 2026-12-31 |
+**1. Implemented and tested** (evening of 31 December)
+
+| Part | Evidence |
 | --- | --- |
-| Storefront, accounts, catalogue, variants, cart | Implemented and tested |
-| Checkout, orders, tracking, cancellation | Implemented and tested |
-| Pay on delivery, with payments recorded by an administrator | Implemented and tested through the API; browser journey to do |
-| Pay on delivery: refused or undeliverable parcels | **Awaiting a business decision (D32).** Such an order stays "shipped" until this is built. |
-| Admin: products, categories, inventory, orders, delivery | Implemented and tested. No customers page. |
-| Supabase PostgreSQL: restricted role, Row Level Security (0012) | Implemented and tested on PostgreSQL 17; awaiting a project |
-| Supabase Storage | Implemented and tested against a fake service; awaiting a project |
-| Photo metadata removal | Implemented and tested |
-| Email | Implemented and tested with a mail catcher; awaiting an email service (D7) |
-| Contact page | Awaiting real contact details |
-| Deployment files, upload clean-up, product edit conflicts, Chrome, Safari | Not completed |
-| Online payments (Paystack) | Not started. **At risk:** it needs a verified merchant account, and its own refund handling (P6-R1) before real money is accepted. |
+| Storefront, accounts, catalogue, variants, cart, checkout, orders, tracking, cancellation, admin pages | 294 integration, 25 unit and 19 frontend tests |
+| Pay on delivery: ordering, accepting, dispatch, delivery, recording the payment, emails | The same, and complete guest, customer and administrator journeys in Firefox and Chrome at 1280 and 375 px: 4 runs of 176 checks, no problem left |
+| Edit conflicts of products and categories | Tests, and in the same browser journeys |
+| Restricted database role, Row Level Security, migrations 0001 to 0013 | The suite passes on a local Supabase PostgreSQL 17.12 too, where the owner is no superuser |
+| Images in Supabase Storage, photo metadata, unused images | Tests, and `npm run test:supabase` on a local Supabase with both kinds of key |
+| Backup and restore scripts | Rehearsed into a local Supabase; identical |
+
+**2. Implemented, not fully tested**
+
+| Part | What is missing |
+| --- | --- |
+| Containers, HTTPS proxy, Content Security Policy (`deploy/`) | Ran together on this computer. Not on a server, nor with a real domain and certificate. |
+| Emails | Every message read in a local mail catcher. Not through a real provider. |
+| Supabase | Hosted project, session pooler, its certificate and speed are untested |
+| Safari and real phones | Not tested |
+
+**3. Waiting for the owner's accounts:** Supabase staging project (steps in `docs/deployment.md`), server, domain, email service.
+
+**4. Waiting for a business decision:** refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
+
+**5. Not started:** the status for refused parcels (needs D32), an email to the shop about new orders (needs D13), terms and privacy pages (need the texts), real deployment, final QA on staging. A customers page is left out of this launch.
 
 **Not part of this launch:** online payments. The owner approved pay on delivery for the launch and Paystack afterwards.
 
@@ -180,7 +191,7 @@ Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integ
 | 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
 | 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
-| Pay on delivery | 289 of 289; unit 25 of 25 | – | |
+| Pay on delivery, image clean-up | 294 of 294; unit 25 of 25; frontend 19 of 19 | – | Browser journeys in Firefox and Chrome; local Supabase; restore rehearsal |
 | Supabase preparation, edit conflicts | 282 of 282; unit 25 of 25 | 4 | Every integration test now runs the server as the restricted role |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
@@ -200,8 +211,8 @@ Six defects were found and fixed, each with a test that fails on the old code:
 ### Known issues and risks
 
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
-- **Before launch:** nobody can be contacted through the site. The mock form was removed, and the contact page says so. Some API messages still say "Please contact us".
-- Only Firefox was tested. Chrome and Safari were not.
+- **Before launch:** the site has no contact details yet; `deploy/check-launch.mjs` fails until they are in `js/config.js`.
+- Safari was not tested.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.

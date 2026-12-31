@@ -1,0 +1,35 @@
+# The shop on one server: Caddy in front, the API behind it. The database, images
+# and emails are elsewhere. See docs/deployment.md.
+name: veyora-shop
+
+services:
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      TRUST_PROXY_HOPS: "1"
+    volumes:
+      - ./database-ca.crt:/etc/veyora/database-ca.crt:ro
+    healthcheck:
+      # Whether the process answers, not whether the database does: restarting would not repair that.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/live').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+    stop_grace_period: 15s
+    logging: &logging { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?the domain, such as shop.example}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - certificates:/data
+    logging: *logging
+
+volumes:
+  certificates:

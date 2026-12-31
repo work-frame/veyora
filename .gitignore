@@ -18,3 +18,9 @@ dist/
 # Local to one computer
 .claude/settings.local.json
 .DS_Store
+
+# Server secrets
+deploy/api.env
+deploy/staging.env
+deploy/.env
+deploy/database-ca.crt

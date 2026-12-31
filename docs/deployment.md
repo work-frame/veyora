@@ -33,23 +33,50 @@ The process reads real environment variables (listed in `.env.example`) and does
 
 ## Supabase
 
-One project for staging and a separate one for the real shop. Never copy the demonstration database.
+One project for staging and a separate one for the real shop. Never copy the demonstration database. Everything below was rehearsed on a local Supabase on 2026-12-31, except the parts that exist only on supabase.com.
 
-1. Create the project. Switch the **Data API off** in its settings, and turn on two-factor sign-in for the account.
-2. Download the database certificate from the project's database settings and place it on the server.
-3. Migrate as the owner. Use the direct connection, or the **session** pooler (port 5432) on a network without IPv6. Not the transaction pooler (port 6543).
+**In the browser, by the owner**
 
-   ```sh
-   DATABASE_URL="<owner's address>?sslmode=verify-full&sslrootcert=<certificate>" npm run db:migrate:prod
+1. Sign up at supabase.com and turn on two-factor sign-in for the account.
+2. Create a project named `veyora-staging`, on the Free plan, in London or Frankfurt. Let it generate the database password and keep it in a password manager.
+3. In the project's API settings, switch the **Data API off**. Veyora does not use it.
+4. In the database settings, download the **certificate** and save it as `deploy/database-ca.crt`. Git ignores it.
+5. Under **Connect**, copy the address of the **Session pooler** (port 5432). The direct connection also works on a network with IPv6. Do not use the transaction pooler (port 6543).
+6. Under **API keys**, create or copy a **secret key** (`sb_secret_...`). Never the publishable one.
+7. Put these in a new file `deploy/staging.env`, which Git ignores, and allow only yourself to read it (`chmod 600`):
+
    ```
-4. Give the server's role a long random password, with `psql` as the owner. The prompt keeps it out of the history: `ALTER ROLE veyora_api LOGIN;`, then `\password veyora_api`.
-5. Set `DATABASE_URL` for the server with the user `veyora_api` (`veyora_api.<project>` through the pooler), `sslmode=verify-full` and `sslrootcert`.
-6. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, then run `npm run storage:prepare:prod` once.
-7. Run `admin:create:prod` with the **owner's** address: the server's role cannot make administrators.
+   OWNER_DATABASE_URL=<the address from step 5, with the password>?sslmode=verify-full&sslrootcert=<full path of the certificate>
+   SUPABASE_URL=https://<project>.supabase.co
+   SUPABASE_SECRET_KEY=<the key from step 6>
+   ```
+
+   In the password, write special characters percent-encoded, such as `%40` for `@`.
+
+**On the command line**, in `backend/`, after `npm run build` and with the other settings of `deploy/api.env.example`:
+
+8. `DATABASE_URL=$OWNER_DATABASE_URL npm run db:migrate:prod`
+9. Give the server's role a long random password, with `psql "$OWNER_DATABASE_URL"`: `ALTER ROLE veyora_api LOGIN;`, then `\password veyora_api`. The prompt keeps it out of the history.
+10. The server's own `DATABASE_URL` is the same address with the user `veyora_api` (through the pooler: `veyora_api.<project>`) and that password.
+11. `npm run storage:prepare:prod`, then `npm run test:supabase` with `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set.
+12. `DATABASE_URL=$OWNER_DATABASE_URL npm run admin:create:prod -- --email ... --name ...`. The server's role cannot make administrators.
+
+A production server refuses to start as the owner of the tables, without `sslmode=verify-full`, and on a database that held test data.
+
+## One server with containers
+
+`deploy/` runs the shop on one Linux server with Docker: Caddy for HTTPS, the storefront and the way to the API, and the API behind it. Nothing else is public.
+
+1. Point the domain's DNS at the server, and open ports 80 and 443.
+2. Copy `deploy/api.env.example` to `deploy/api.env` (`chmod 600`) and fill it in. Put the database certificate beside it as `database-ca.crt`.
+3. Run `node deploy/check-launch.mjs`. It must report that the storefront is ready.
+4. `SITE_ADDRESS=<domain> docker compose -f deploy/compose.yaml up -d --build`
+
+Caddy gets the certificate by itself. The Content Security Policy is in `deploy/Caddyfile`, and the development server uses the same one.
 
 ## Requirements
 
-- A reverse proxy providing HTTPS, serving the static frontend and forwarding `/api/` and `/media/`. It must allow request bodies of at least 2 MB. Set `TRUST_PROXY_HOPS` to match.
+- `deploy/` meets these. Without it: a reverse proxy providing HTTPS, serving the static frontend and forwarding `/api/` and `/media/`. It must allow request bodies of at least 2 MB. Set `TRUST_PROXY_HOPS` to match.
 - Do not publish the repository root: it contains `backend/`, `.git/` and `docs/`. Copy only the HTML files, `admin/`, `css/`, `js/` and `assets/`.
 - Use `/health/live` for restarts and `/health/ready` for routing. Do not restart on readiness failures; that does not fix a database outage.
 - Logs are JSON on standard output.
@@ -59,6 +86,7 @@ One project for staging and a separate one for the real shop. Never copy the dem
 
 ## Before launch
 
+- `node deploy/check-launch.mjs` finds preview text and missing contact details.
 - Run `npm run storage:cleanup:prod` now and then, and read the list before adding `-- --apply`.
 
 ## First admin
@@ -71,13 +99,14 @@ It prompts for a password of at least 15 characters. It works only while no admi
 
 ## Backup and restore
 
-Rehearsed locally on 2026-12-31 for the database, with an identical result. **Not yet rehearsed on a server or with uploaded images.**
-
 ```sh
-pg_dump --format=custom --file=veyora.dump "$DATABASE_URL"
-pg_restore --dbname="$EMPTY_DATABASE_URL" --no-owner veyora.dump
+DATABASE_URL="<owner's address>" deploy/backup.sh ~/veyora-backups
+DATABASE_URL="<owner's address of an EMPTY database>" deploy/restore.sh ~/veyora-backups/veyora-<time>.dump
 ```
 
-Back up `UPLOAD_DIR` too, after the database, so that every file the database names is in the copy.
+Rehearsed on 2026-12-31, from PostgreSQL 17 into a local Supabase, with orders and payments: every row, right, policy, rule and trigger was identical, and the server ran on it. The restore refuses a database that has tables, and a file whose checksum is wrong. **Still to rehearse on the hosted staging project.** Do not use a plain `pg_restore` there: it fails on what Supabase already has.
 
-Before launch: automatic daily backups stored off the server, point-in-time recovery if the host offers it, and one full practice restore.
+After restoring, repeat steps 9 and 10 above: passwords of roles are not in a backup.
+
+- The Free plan makes **no** automatic backups, and Pro makes daily ones. Before launch, run `backup.sh` every day and keep copies off the server.
+- Images are in Supabase Storage and not in the database backup. Removed images are kept for 30 days.
