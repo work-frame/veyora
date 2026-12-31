@@ -1,6 +1,6 @@
 import type { Env } from '../../config/env.ts';
-import { createDiskImageStorage, type ImageStorage } from './image-storage.ts';
-import { createSupabaseImageStorage, type SupabaseStorageSettings } from './supabase-image-storage.ts';
+import { createDiskImageCleaner, createDiskImageStorage, type ImageCleaner, type ImageStorage } from './image-storage.ts';
+import { createSupabaseImageCleaner, createSupabaseImageStorage, type SupabaseStorageSettings } from './supabase-image-storage.ts';
 
 type StorageEnv = Pick<Env, 'SUPABASE_URL' | 'SUPABASE_SECRET_KEY' | 'SUPABASE_IMAGE_BUCKET' | 'UPLOAD_DIR' | 'PUBLIC_ORIGIN'>;
 
@@ -13,4 +13,9 @@ export function supabaseSettings(env: StorageEnv): SupabaseStorageSettings | nul
 export function createImageStorage(env: StorageEnv): ImageStorage {
   const supabase = supabaseSettings(env);
   return supabase ? createSupabaseImageStorage(supabase) : createDiskImageStorage(env.UPLOAD_DIR, env.PUBLIC_ORIGIN);
+}
+
+export function createImageCleaner(env: StorageEnv): ImageCleaner {
+  const supabase = supabaseSettings(env);
+  return supabase ? createSupabaseImageCleaner(supabase) : createDiskImageCleaner(env.UPLOAD_DIR);
 }

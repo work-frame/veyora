@@ -202,7 +202,6 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
 - **Before launch:** nobody can be contacted through the site. The mock form was removed, and the contact page says so. Some API messages still say "Please contact us".
 - Only Firefox was tested. Chrome and Safari were not.
-- **Before launch:** clean-up of unused uploads. Designed, not implemented.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.

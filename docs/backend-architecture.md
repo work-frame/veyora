@@ -68,18 +68,15 @@ With `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set, `supabase-image-storage.ts` i
 
 `clean-image.ts` writes every upload again from its pixels, with `sharp`. This removes the location and camera details, applies the rotation stored in the photo, limits it to 2,000 pixels a side, and refuses damaged files and files that only pretend to be images. Images uploaded before 2026-12-31 were stored unchanged; the only one is a demonstration image.
 
-One piece of work remains, designed but **not implemented**:
-
 ### Cleaning up unused uploads
 
-A command run by hand or on a schedule, never part of a request:
+`npm run storage:cleanup` lists uploaded images that nothing uses; `-- --apply` sets them aside. It is run by hand or on a schedule, never by a request, and works for both kinds of storage (`unused-images.ts`).
 
-1. List files whose names match the storage-key pattern and that are more than 7 days old.
-2. Keep every file that is still referenced. References are `product_images.storage_key`, and the `/media/<key>` address wherever an address is stored: `product_images.url`, `categories.image_url` and, from Phase 5, order item snapshots.
-3. By default only report. With an explicit flag, move the rest to a quarantine folder outside `UPLOAD_DIR`.
-4. Delete from quarantine after 30 days, longer than the oldest backup in use. Until then a mistake is undone by moving the file back.
-
-The 7 days protect images uploaded for a product that is not saved yet. An older upload could still be attached while the command runs, so it checks references again after moving and restores any file that has gained one. Each new table that stores an image must be added to step 2 in the same change.
+- An image counts as used if any product, category or past order names it, by key or by address. `IMAGE_COLUMNS` lists these places, and a test compares the list with the database: a new column must be added there.
+- Images younger than 7 days are left alone, because their product may not be saved yet.
+- Images that are set aside move to `<UPLOAD_DIR>-removed/<day>/`, or to the private bucket `<bucket>-removed`. They are erased after 30 days. **Keep no database backup longer than that**, or restore may miss images. Until then, moving the file back undoes it.
+- After moving, it waits 20 seconds and looks again. An image that has been used meanwhile is put back.
+- It stops if more than half of the images look unused, which suggests the wrong database. `--allow-many` overrides that.
 
 ## Cart
 

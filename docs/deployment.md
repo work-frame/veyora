@@ -59,7 +59,7 @@ One project for staging and a separate one for the real shop. Never copy the dem
 
 ## Before launch
 
-- Add the clean-up command for unused images (design in `backend-architecture.md`, under Images).
+- Run `npm run storage:cleanup:prod` now and then, and read the list before adding `-- --apply`.
 
 ## First admin
 

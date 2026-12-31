@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../../lib/errors.ts';
-import { STORAGE_KEY, type ImageStorage } from './image-storage.ts';
+import { STORAGE_KEY, type ImageCleaner, type ImageStorage } from './image-storage.ts';
 
 const TIMEOUT_MS = 15_000;
 const CONTENT_TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
@@ -64,18 +64,63 @@ export function createSupabaseImageStorage(settings: SupabaseStorageSettings): I
   };
 }
 
-/** Creates the bucket, or corrects the settings of an existing one. Safe to repeat. */
+/** Removed images move to a second, private bucket. */
+const removedBucket = (settings: SupabaseStorageSettings) => `${settings.bucket}-removed`;
+
+export function createSupabaseImageCleaner(settings: SupabaseStorageSettings): ImageCleaner {
+  const call = createClient(settings);
+  const PAGE = 1000;
+  /** Files have an ID, and folders none. */
+  async function entries(bucket: string, prefix = ''): Promise<{ name: string; id: string | null; created_at: string | null }[]> {
+    const found = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const res = await call('POST', `/object/list/${bucket}`, { prefix, limit: PAGE, offset, sortBy: { column: 'name', order: 'asc' } });
+      if (!res.ok) throw await failure('listing', res);
+      const page = (await res.json()) as { name: string; id: string | null; created_at: string | null }[];
+      found.push(...page);
+      if (page.length < PAGE) return found;
+    }
+  }
+  async function move(from: string, source: string, to: string, destination: string): Promise<void> {
+    const res = await call('POST', '/object/move', { bucketId: from, sourceKey: source, destinationBucket: to, destinationKey: destination });
+    if (!res.ok) throw await failure('move', res);
+  }
+  const removed = removedBucket(settings);
+  return {
+    list: async () =>
+      (await entries(settings.bucket)).flatMap((e) => (e.id && e.created_at && STORAGE_KEY.test(e.name) ? [{ key: e.name, createdAt: new Date(e.created_at) }] : [])),
+    remove: (key, day) => move(settings.bucket, key, removed, `${day}/${key}`),
+    restore: (key, day) => move(removed, `${day}/${key}`, settings.bucket, key),
+    async listRemoved() {
+      const days = (await entries(removed)).filter((e) => !e.id && /^\d{4}-\d{2}-\d{2}$/.test(e.name)).map((e) => e.name);
+      const all = [];
+      for (const day of days) all.push(...(await entries(removed, day)).filter((e) => STORAGE_KEY.test(e.name)).map((e) => ({ key: e.name, day })));
+      return all;
+    },
+    async erase(key, day) {
+      const res = await call('DELETE', `/object/${removed}/${day}/${key}`);
+      if (!res.ok) throw await failure('erasing', res);
+    },
+  };
+}
+
+/** Creates the buckets, or corrects the settings of existing ones. Safe to repeat. */
 export async function prepareImageBucket(settings: SupabaseStorageSettings): Promise<'created' | 'updated'> {
   const call = createClient(settings);
-  const rules = { public: true, file_size_limit: MAX_BYTES, allowed_mime_types: Object.values(CONTENT_TYPE) };
-  const existing = await call('GET', `/bucket/${settings.bucket}`);
+  await prepareBucket(call, removedBucket(settings), false);
+  return prepareBucket(call, settings.bucket, true);
+}
+
+async function prepareBucket(call: ReturnType<typeof createClient>, bucket: string, isPublic: boolean): Promise<'created' | 'updated'> {
+  const rules = { public: isPublic, file_size_limit: MAX_BYTES, allowed_mime_types: Object.values(CONTENT_TYPE) };
+  const existing = await call('GET', `/bucket/${bucket}`);
   if (existing.ok) {
-    const res = await call('PUT', `/bucket/${settings.bucket}`, rules);
+    const res = await call('PUT', `/bucket/${bucket}`, rules);
     if (!res.ok) throw await failure('bucket update', res);
     return 'updated';
   }
   if (existing.status !== 400 && existing.status !== 404) throw await failure('bucket lookup', existing);
-  const res = await call('POST', '/bucket', { id: settings.bucket, name: settings.bucket, ...rules });
+  const res = await call('POST', '/bucket', { id: bucket, name: bucket, ...rules });
   if (!res.ok) throw await failure('bucket creation', res);
   return 'created';
 }

@@ -68,8 +68,6 @@ Known limitations:
 
 - Customers can see exact stock quantities and low-stock thresholds. **Accepted for now** (project owner, 2026-12-27): the current product pages use them. Competitors could estimate sales from them.
 - Changes to prices and product details are not recorded, only changes to stock.
-- Uploaded files that are never used are not cleaned up.
-- The design for this is in `backend-architecture.md`, under Images.
 
 ## Cart (Phase 4)
 

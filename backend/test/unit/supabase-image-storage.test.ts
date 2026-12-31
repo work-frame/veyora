@@ -64,6 +64,11 @@ test('the bucket is created once and corrected afterwards', async (t) => {
   assert.equal(await prepareImageBucket(settings), 'created');
   exists = true;
   assert.equal(await prepareImageBucket(settings), 'updated');
-  assert.deepEqual(seen.map((s) => s.line), ['GET /storage/v1/bucket/pics', 'POST /storage/v1/bucket', 'GET /storage/v1/bucket/pics', 'PUT /storage/v1/bucket/pics']);
-  assert.deepEqual(JSON.parse(String(seen[1]?.body)).allowed_mime_types, ['image/jpeg', 'image/png', 'image/webp']);
+  const buckets = ['pics-removed', 'pics'];
+  assert.deepEqual(seen.map((s) => s.line), [
+    ...buckets.flatMap((b) => [`GET /storage/v1/bucket/${b}`, 'POST /storage/v1/bucket']), ...buckets.flatMap((b) => [`GET /storage/v1/bucket/${b}`, `PUT /storage/v1/bucket/${b}`]),
+  ]);
+  const created = seen.filter((s) => s.line.startsWith('POST')).map((s) => JSON.parse(String(s.body)));
+  assert.deepEqual(created.map((b) => [b.id, b.public]), [['pics-removed', false], ['pics', true]], 'removed images are private');
+  assert.deepEqual(created[1].allowed_mime_types, ['image/jpeg', 'image/png', 'image/webp']);
 });

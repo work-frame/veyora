@@ -48,6 +48,7 @@ test('every table has Row Level Security and one policy, for the server only', a
 test('another role sees no rows, even if it is granted a table', async () => {
   await h.db.transaction().execute(async (tx) => {
     await sql`CREATE ROLE veyora_test_stranger`.execute(tx);
+    await sql`GRANT veyora_test_stranger TO CURRENT_USER`.execute(tx); // The owner is not a superuser on Supabase.
     await sql`GRANT SELECT, INSERT ON users, categories TO veyora_test_stranger`.execute(tx);
     await sql`SET LOCAL ROLE veyora_test_stranger`.execute(tx);
     assert.deepEqual((await sql`SELECT id FROM users UNION ALL SELECT id FROM categories`.execute(tx)).rows, []);
