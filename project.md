@@ -152,6 +152,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 - `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
+- `0013_catalogue_versions`: **not applied anywhere yet.** `version` on products and categories, against overwriting another administrator's edit.
 - `0012_restricted_api_role`: **not applied anywhere yet.** The role `veyora_api` for the server, and Row Level Security on every table.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
 
@@ -173,7 +174,7 @@ Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integ
 | 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
 | 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
-| Supabase preparation | 281 of 281; unit 25 of 25 | 4 | Every integration test now runs the server as the restricted role |
+| Supabase preparation, edit conflicts | 282 of 282; unit 25 of 25 | 4 | Every integration test now runs the server as the restricted role |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 
 Catalogue and cart, 2026-12-31: a Firefox journey from guest to signed-in customer, 41 of 42 checks, at 375 px and 1280 px. The remaining one, no console errors, reported only web fonts cancelled by the script's fast page changes. Checkout and orders, 2026-12-31: a guest journey (66 of 66 checks, repeated 3 times; one earlier run stopped when Firefox reported a navigation as aborted, which the script now tolerates) and a customer journey (62 of 62) in Firefox, with every email caught by a local fake server. They include ended sessions, sold-out items, changed fees, lost answers, an outage and someone else's order. Admin, 2026-12-31: products, categories and stock (69 of 69) and orders, delivery and access (96 of 96), in the same way. The Firefox scripts are not part of the repository. Safari and Chrome were not tested. Phases 3 and 4 changed no frontend file, so no browser test was run for them.
@@ -195,7 +196,6 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - **Before launch:** nobody can be contacted through the site. The mock form was removed, and the contact page says so. Some API messages still say "Please contact us".
 - Only Firefox was tested. Chrome and Safari were not.
 - **Before launch:** clean-up of unused uploads. Designed, not implemented.
-- **Not protected:** if two administrators edit the same product or category at once, the last save overwrites the other without a warning, because they have no version. Orders, delivery and stock are protected.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.

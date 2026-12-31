@@ -268,6 +268,41 @@ test('images: order sets the primary, and a variant uses only its own product\'s
 
 const picture = () => sharp({ create: { width: 6, height: 4, channels: 3, background: '#0a7d4f' } });
 
+test('an administrator is told when someone else changed the product or category first', async () => {
+  const opened = await createProduct(admin, category.id);
+  const { priceKobo, id } = opened.variants[0];
+  assert.equal((await visitor.get(`/products/${opened.slug}`)).body.data.version, undefined, 'not shown to customers');
+  const first = await admin.patch(`/admin/products/${opened.id}`, { priceKobo: priceKobo * 2, version: opened.version });
+  assert.equal(first.status, 200);
+  assert.ok(first.body.data.version > opened.version);
+
+  const variants = { options: [], variants: [{ id, priceKobo: 1 }] };
+  for (const late of [admin.patch(`/admin/products/${opened.id}`, { name: 'Too late', version: opened.version }), admin.put(`/admin/products/${opened.id}/variants`, { ...variants, version: opened.version })]) {
+    const res = await late;
+    assert.deepEqual([res.status, res.body.error.code], [409, 'CONFLICT']);
+    assert.match(res.body.error.message, /Someone else has changed this product/);
+  }
+  const now = (await admin.get(`/admin/products/${opened.id}`)).body.data;
+  assert.deepEqual([now.name, now.priceKobo, now.version], [opened.name, priceKobo * 2, first.body.data.version]);
+  // Details and variants are saved one after the other, as the form does. A change of stock in between does not matter.
+  const restock = await admin.post(`/admin/variants/${id}/stock-adjustments`, { mode: 'add', amount: 1, reason: 'Restock' });
+  assert.equal(restock.body.data?.stockQty, 11, JSON.stringify(restock.body));
+  const details = await admin.patch(`/admin/products/${opened.id}`, { name: 'In time', version: now.version });
+  assert.equal((await admin.put(`/admin/products/${opened.id}/variants`, { ...variants, version: details.body.data.version })).status, 200);
+
+  // At the same moment: one is saved, the other is told.
+  const { version } = (await admin.get(`/admin/products/${opened.id}`)).body.data;
+  const both = await Promise.all(['A', 'B'].map((n) => admin.patch(`/admin/products/${opened.id}`, { name: `Name ${n}`, version })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+
+  const shelf = (await admin.post('/admin/categories', { name: unique('Shelf') })).body.data;
+  assert.equal((await admin.patch(`/admin/categories/${shelf.id}`, { description: 'First', version: shelf.version })).status, 200);
+  const late = await admin.patch(`/admin/categories/${shelf.id}`, { description: 'Second', version: shelf.version });
+  assert.equal(late.status, 409);
+  const listed = (await admin.get('/admin/categories')).body.data.find((c: { id: string }) => c.id === shelf.id);
+  assert.equal(listed.description, 'First');
+});
+
 test('uploads are checked by content, stored under a random name, and served safely', async () => {
   const png = await picture().png().toBuffer();
   const res = await admin.upload('/admin/images', png, 'image/jpeg');

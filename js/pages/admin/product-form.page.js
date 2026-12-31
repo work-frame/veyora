@@ -96,7 +96,7 @@ function createImageEditor(first) {
         el('p', { className: 'text-sm' }, 'JPEG, PNG or WebP, up to 2 MB each'),
         fileInput,
         el('label', { for: 'pf-file-input', className: 'btn btn--secondary btn--sm' }, 'Choose Images'),
-        el('p', { className: 'text-xs text-muted' }, 'Files are published unchanged. A phone photo can contain the place it was taken: remove that first.')
+        el('p', { className: 'text-xs text-muted' }, 'Hidden details, such as the place a phone photo was taken, are removed.')
       ),
       status,
       list
@@ -164,6 +164,7 @@ function renderForm(product, categories) {
   };
   const submitBtn = el('button', { type: 'submit', className: 'btn btn--primary btn--block btn--lg' }, isEdit ? 'Save Changes' : 'Create Product');
   let isSaving = false;
+  let version = product?.version;
 
   async function save() {
     if (images.isUploading()) return showAlert('Wait until the pictures are uploaded.');
@@ -203,11 +204,12 @@ function renderForm(product, categories) {
       const res = await adminService.createProduct({ ...details, ...variants });
       if (!res.ok) return fail(res.error);
     } else {
-      const res = await adminService.updateProduct(editId, details);
+      const res = await adminService.updateProduct(editId, { ...details, version });
       if (!res.ok) return fail(res.error);
+      version = res.data.version;
       images.set(res.data.images);
       if (JSON.stringify(variants) !== firstVariants) {
-        const replaced = await adminService.replaceVariants(editId, variants);
+        const replaced = await adminService.replaceVariants(editId, { ...variants, version });
         if (!replaced.ok) return fail(replaced.error, 'The details are saved, but not the options and prices. ');
       }
     }

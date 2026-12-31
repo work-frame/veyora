@@ -14,7 +14,7 @@ const VIOLATIONS = {
   products_category_id_fkey: { message: 'Products still belong to this category. Move them first.' },
 };
 
-const toCategory = (row: CategoryRow, productCount: number): Category => ({
+const toCategory = (row: CategoryRow, productCount: number, audience: 'customer' | 'admin' = 'admin'): Category => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
@@ -23,6 +23,7 @@ const toCategory = (row: CategoryRow, productCount: number): Category => ({
   sortOrder: row.sort_order,
   isActive: row.is_active,
   productCount,
+  ...(audience === 'admin' ? { version: row.version } : {}),
 });
 
 export function createCategoryService(db: Database) {
@@ -41,7 +42,7 @@ export function createCategoryService(db: Database) {
         .orderBy('c.sort_order')
         .orderBy('c.name')
         .execute();
-      return rows.map((row) => toCategory(row, row.product_count));
+      return rows.map((row) => toCategory(row, row.product_count, audience));
     },
 
     async create(input: z.output<typeof createCategoryBody>): Promise<Category> {
@@ -75,9 +76,14 @@ export function createCategoryService(db: Database) {
             is_active: input.isActive ?? eb.ref('is_active'),
           }))
           .where('id', '=', id)
+          .$if(input.version !== undefined, (qb) => qb.where('version', '=', input.version as number))
           .returningAll()
           .executeTakeFirst();
-        if (!row) throw new AppError('NOT_FOUND', 'Category not found.');
+        if (!row) {
+          const exists = await db.selectFrom('categories').select('id').where('id', '=', id).executeTakeFirst();
+          if (exists) throw new AppError('CONFLICT', 'Someone else has changed this category since you opened it. Close this window, reload the page and make your changes again.');
+          throw new AppError('NOT_FOUND', 'Category not found.');
+        }
         return toCategory(row, await countProducts(id));
       });
     },

@@ -38,7 +38,7 @@ function openCategoryModal(existing, onSaved) {
         ...(slug.control.value.trim() ? { slug: slug.control.value } : {}),
         ...(sortOrder.control.value ? { sortOrder: Number(sortOrder.control.value) } : {}),
       };
-      return isEdit ? adminService.updateCategory(existing.id, category) : adminService.createCategory(category);
+      return isEdit ? adminService.updateCategory(existing.id, { ...category, version: existing.version }) : adminService.createCategory(category);
     },
     onDone: () => {
       showToast(isEdit ? 'Category updated.' : 'Category created.', 'success');

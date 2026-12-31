@@ -31,9 +31,12 @@ export function createProductWriter(db: Database, storage: ImageStorage) {
     translateViolations(VIOLATIONS, () => runTransaction(db, run));
 
   /** Editing locks the product, so two edits of its variants cannot interleave. */
-  async function lockProduct(tx: Database, id: string): Promise<ProductRow> {
+  async function lockProduct(tx: Database, id: string, seenVersion?: number): Promise<ProductRow> {
     const product = await tx.selectFrom('products').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
     if (!product) throw notFound();
+    if (seenVersion !== undefined && product.version !== seenVersion) {
+      throw new AppError('CONFLICT', 'Someone else has changed this product since you opened it. Reload the page to see the current version, then make your changes again.');
+    }
     return product;
   }
 
@@ -165,7 +168,7 @@ export function createProductWriter(db: Database, storage: ImageStorage) {
 
     async update(id: string, input: z.output<typeof updateProductBody>): Promise<void> {
       await inTransaction(async (tx) => {
-        const product = await lockProduct(tx, id);
+        const product = await lockProduct(tx, id, input.version);
         // Removing an image also updates the variants that use it.
         const existing = await lockVariants(tx, { productId: id }, 'change');
 
@@ -215,7 +218,7 @@ export function createProductWriter(db: Database, storage: ImageStorage) {
     /** Never changes the stock of an existing variant. */
     async replaceVariants(id: string, input: z.output<typeof replaceVariantsBody>, actorId: string): Promise<void> {
       await inTransaction(async (tx) => {
-        const product = await lockProduct(tx, id);
+        const product = await lockProduct(tx, id, input.version);
         // Locked so that stock cannot arrive between checking for history and deleting.
         const locked = await lockVariants(tx, { productId: id }, 'change');
         const existing = new Map(locked.map((v) => [v.id, v]));

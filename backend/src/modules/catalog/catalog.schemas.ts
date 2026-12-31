@@ -68,6 +68,9 @@ const images = z
 
 const stockNotEditable = z.never('Change stock with a stock adjustment, so it is recorded.').optional();
 
+/** What the administrator was looking at. If it has changed since, nothing is saved. Left out: no check. */
+const version = z.int().min(1).optional();
+
 const details = {
   name: name(200),
   slug: slug.optional(),
@@ -127,6 +130,7 @@ export const updateProductBody = z.strictObject({
   compareAtPriceKobo: compareAtPriceKobo.optional(),
   lowStockThreshold: quantity.optional(),
   stockQty: stockNotEditable,
+  version,
 });
 
 /** With an `id`, fields left out keep their value. Without one, it is a new variant. */
@@ -155,6 +159,7 @@ const variantEdit = z
 export const replaceVariantsBody = z.strictObject({
   options: optionDefinitions,
   variants: z.array(variantEdit).min(1, 'Add at least one variant.').max(200, 'Use 200 variants or fewer.'),
+  version,
 });
 
 export const createCategoryBody = z.strictObject({
@@ -172,6 +177,7 @@ export const updateCategoryBody = z.strictObject({
   imageUrl: httpsUrl.nullable().optional(),
   sortOrder: z.int().min(1).max(10_000).optional(),
   isActive: z.boolean().optional(),
+  version,
 });
 
 const search = z.string().trim().max(200).default('');
@@ -212,6 +218,8 @@ export const categoryResponse = z.object({
   sortOrder: z.int(),
   isActive: z.boolean(),
   productCount: z.int(),
+  /** Only for administrators. */
+  version: z.int().optional(),
 });
 
 const variantResponse = z.object({
@@ -252,6 +260,8 @@ export const productResponse = z.object({
   priceVaries: z.boolean(),
   options: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
   variants: z.array(variantResponse),
+  /** Only for administrators. */
+  version: z.int().optional(),
 });
 export type ProductResponse = z.infer<typeof productResponse>;
 

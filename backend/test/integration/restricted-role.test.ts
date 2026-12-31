@@ -66,10 +66,10 @@ test('a production server refuses the owner of the tables', async () => {
 
 test('it can be undone and applied again', async () => {
   const before = await schemaOf(h.db);
-  await migrateTest(h.databaseUrl, { direction: 'down', count: 1 });
+  await migrateTest(h.databaseUrl, { direction: 'down', count: 2 });
   assert.deepEqual((await sql`SELECT 1 FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relrowsecurity`.execute(h.db)).rows, []);
   await denied('SELECT id FROM categories');
-  assert.deepEqual(await migrateTest(h.databaseUrl), ['0012_restricted_api_role']);
+  assert.deepEqual(await migrateTest(h.databaseUrl), ['0012_restricted_api_role', '0013_catalogue_versions']);
   assert.deepEqual(await schemaOf(h.db), before);
   assert.equal((await admin.get('/admin/products')).status, 200);
 });

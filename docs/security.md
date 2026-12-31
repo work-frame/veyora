@@ -192,7 +192,7 @@ The policy lets the server see every row, because customers are not database use
 
 ## Administrators editing at once
 
-Orders and delivery refuse a change based on an outdated page, and stock is changed separately with the number the administrator saw. **Products and categories have no such check:** the last save overwrites an earlier one without a warning.
+Orders, delivery, products and categories refuse a change based on an outdated page, and stock is changed separately with the number the administrator saw. For products and categories (0013) the admin pages always send the version; a request without one is not checked.
 
 ## Mock code
 

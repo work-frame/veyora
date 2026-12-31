@@ -85,7 +85,7 @@ All require an admin: 401 for visitors, 403 for customers.
 | `GET /admin/products` | Filter by `search`, `categoryId`, `status`, `stock` (`in_stock`, `low_stock`, `out_of_stock`) |
 | `GET /admin/products/:id` | One product, including inactive variants |
 | `POST /admin/products` | Create. Send either `priceKobo`, `sku`, `stockQty`... for a simple product, or `options` and `variants`. |
-| `PATCH /admin/products/:id` | Change only the fields sent. `stockQty` is refused. SKU and price are accepted only for a product without options, and change its default variant. |
+| `PATCH /admin/products/:id` | Change only the fields sent. `stockQty` is refused. SKU and price are accepted only for a product without options, and change its default variant. | With `version`, 409 if the product has changed since. The same applies to `PUT …/variants` and to categories.
 | `PUT /admin/products/:id/variants` | Replace the whole set of `options` and `variants`, see below |
 | `DELETE /admin/products/:id` | `{ "outcome": "deleted" }`, or `"archived"` if it ever held stock |
 | `POST /admin/images` | The body is the JPEG, PNG or WebP file, at most 2 MB. Returns `storageKey` and `url`. The file is stored unchanged. |

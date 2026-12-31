@@ -77,6 +77,8 @@ interface CategoriesTable {
   image_url: string | null;
   sort_order: Generated<number>;
   is_active: Generated<boolean>;
+  /** Raised by trigger with every change. */
+  version: GeneratedAlways<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -94,6 +96,8 @@ interface ProductsTable {
   image_fit: Generated<'cover' | 'contain'>;
   options: JSONColumnType<ProductOption[], string, string>;
   specs: JSONColumnType<Spec[], string, string>;
+  /** Raised by trigger with every change, also of its images and variants. */
+  version: GeneratedAlways<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

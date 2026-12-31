@@ -68,6 +68,7 @@ function toResponse(
       imageId: v.image_id,
       isActive: v.is_active,
     })),
+    ...(audience === 'admin' ? { version: product.version } : {}),
   };
 }
 

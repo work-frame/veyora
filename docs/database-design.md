@@ -144,6 +144,10 @@ Two checks run when each transaction is saved, and refuse all of it if they fail
 
 `0012_restricted_api_role` creates the role `veyora_api`, gives it only the rights the server uses, and turns on Row Level Security for every table. What it protects is in `security.md`, under Database access. **A migration that adds a table must also grant rights on it, turn on Row Level Security and add the policy;** a test fails otherwise. It can be undone at any time; the role itself stays.
 
+## Catalogue versions (0013)
+
+`0013_catalogue_versions` adds `version` to `products` and `categories`, raised by trigger with every change, so that an administrator with an outdated page is told instead of overwriting someone else's work. It can be undone at any time.
+
 ## Payments (outline, Phase 6)
 
 Refunds follow section 9 of `checkout-design.md`, and late payments section 10.
