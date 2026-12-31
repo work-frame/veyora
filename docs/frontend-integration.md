@@ -10,7 +10,7 @@
 | Admin: customers | **No API.** The mock page was removed from the site; it is in the Git history. |
 | Payments, sales figures | Not built (Phase 6) |
 
-Only Firefox was tested; Chrome and Safari were not. No real order can be placed until a payment method is approved; in development, test orders can (`backend/README.md`).
+Only Firefox was tested; Chrome and Safari were not. Orders are paid on delivery; a development server can offer test orders instead (`backend/README.md`).
 
 The site must be opened through the backend (`npm run dev`, then http://localhost:4000). Browsing can be previewed without one by setting `authSource` and `shopSource` to `'mock'` in `js/config.js`. Checkout, orders, addresses and the admin pages have no mock. `js/mock/products.mock.js` and `categories.mock.js` are also the sample catalogue of `npm run db:seed`.
 

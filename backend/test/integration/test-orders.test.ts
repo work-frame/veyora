@@ -13,7 +13,6 @@ import type { PaymentMethod } from '../../src/modules/orders/payment-methods.ts'
 import { assertNoTestData } from '../../src/modules/orders/test-orders.ts';
 import { silentLogger, testEnv, testImages } from '../helpers.ts';
 import { createCategory, createProduct, unique } from './catalog-fixtures.ts';
-import { TEST_METHODS } from './checkout-fixtures.ts';
 import { ok } from './delivery-fixtures.ts';
 import { Client, createHarness, type Harness } from './harness.ts';
 
@@ -59,7 +58,7 @@ const send = (client: Client, quoteId: string, paymentMethodId = 'test_order') =
 const place = async () => {
   const guest = h.client();
   const quote = await quoteFor(guest);
-  assert.deepEqual(quote.paymentMethods, [{ id: 'test_order', name: 'Test order – no payment taken' }]);
+  assert.deepEqual(quote.paymentMethods, [{ id: 'test_order', name: 'Test order – no payment taken', payOnDelivery: true }]);
   const res = await send(guest, quote.quoteId);
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return { guest, order: orderResponse.parse(res.body.data) };
@@ -97,6 +96,21 @@ test('a test order goes from checkout to delivery, and is never paid', async () 
   assert.ok(!mails.some((m) => /You pay/.test(m.text)));
 });
 
+test('a delivered test order can never be marked as paid', async () => {
+  const { order } = await place();
+  const act = async (path: string, body: object) =>
+    admin.post(`/admin/orders/${order.id}/${path}`, { version: (await ok<any>(admin.get(`/admin/orders/${order.id}`))).version, ...body });
+  for (const status of ['confirmed', 'processing', 'shipped', 'delivered']) {
+    if (status === 'shipped') await ok(act('dispatch-details', { carrierName: 'Test Courier', trackingNumber: 'T-1' }));
+    await ok(act('status', { status }));
+  }
+  const res = await act('payment', { amountKobo: order.totalKobo, note: 'Pretending', confirm: true });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /test order/);
+  const now = await ok<any>(admin.get(`/admin/orders/${order.id}`));
+  assert.deepEqual([now.status, now.paymentStatus, now.canRecordPayment], ['delivered', 'unpaid', false]);
+});
+
 test('cancelling a test order returns its stock and still involves no payment', async () => {
   const stock = async () => (await h.db.selectFrom('product_variants').select(['on_hand_qty', 'reserved_qty']).where('id', '=', item).executeTakeFirstOrThrow());
   const earlier = await stock();
@@ -119,15 +133,14 @@ test('production refuses the method when a client sends it by hand', async (t) =
     return new Client(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
   };
   const orders = await count();
-  // As production is today: no payment method at all.
-  const today = await start();
-  const quote = await quoteFor(today);
+  const none = await start([]);
+  const quote = await quoteFor(none);
   assert.deepEqual(quote.paymentMethods, []);
-  const refused = await send(today, quote.quoteId);
+  const refused = await send(none, quote.quoteId);
   assert.deepEqual([refused.status, refused.body.error.code], [503, 'SERVICE_UNAVAILABLE']);
-  // And once real methods exist.
-  const later = await start(TEST_METHODS);
-  const res = await send(later, (await quoteFor(later)).quoteId);
+  // As the real shop is, with its own methods.
+  const real = await start();
+  const res = await send(real, (await quoteFor(real)).quoteId);
   assert.equal(res.status, 400);
   assert.deepEqual(Object.keys(res.body.error.fieldErrors), ['paymentMethodId']);
   assert.equal(await count(), orders, 'nothing was saved');

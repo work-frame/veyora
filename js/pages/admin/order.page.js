@@ -1,19 +1,20 @@
 /**
  * Admin Order Controller. Every action sends the version of the order that is on
- * the screen, so nobody acts on an order that has changed since. The payment
- * status is only shown: it follows from verified payments.
+ * the screen, so nobody acts on an order that has changed since. Being delivered
+ * does not make an order paid: the payment is recorded separately.
  */
 
 import { NIGERIAN_STATES } from '../../config.js';
 import { initAdminShell } from '../../components/admin-shell.js';
 import { createCheckbox, createField, openFormModal, selectInput, textArea, textInput } from '../../components/admin-form.js';
-import { createPaymentBadge, createStatusBadge, createTestBadge, statusLabel } from '../../components/order-parts.js';
+import { createPaymentBadge, createStatusBadge, createTestBadge, isDueOnDelivery, statusLabel } from '../../components/order-parts.js';
 import { createOrderSummary, createOrderTimeline } from '../../components/order-summary.js';
 import { createEmptyState, createErrorState } from '../../components/states.js';
 import { showToast } from '../../components/toast.js';
 import { adminService } from '../../services/admin.service.js';
 import { el, replaceContent, formatNaira, formatDateTime, formatOptions, resolveAssetUrl, responsiveImageSrcSet, imageOrFallback } from '../../core/dom.js';
 import { getQueryParam } from '../../core/url.js';
+import { parseNairaToKobo } from '../../core/validators.js';
 
 const root = document.getElementById('admin-order-detail-root');
 const orderId = getQueryParam('id', '');
@@ -73,12 +74,29 @@ function changeStatus(order, status) {
     confirmed: 'You accept the order, and the customer can no longer cancel it.',
     processing: 'The order is being packed.',
     shipped: `The parcel has left with ${order.carrierName}, tracking number ${order.trackingNumber}. The stock is taken out, the order can no longer be cancelled, and the customer gets an email.`,
-    delivered: 'The customer has received the parcel.',
+    delivered: `The customer has received the parcel.${isDueOnDelivery(order) ? ' This does not mark the order as paid: record the payment afterwards.' : ''}`,
   }[status];
   return openAction(order, {
     action: 'status', title: STATUS_ACTIONS[status], submitLabel: STATUS_ACTIONS[status], message: `The order is now ${statusLabel(status).toLowerCase()}.`,
     body: [el('p', {}, consequence), order.isTestOrder ? el('p', { className: 'text-sm text-secondary' }, 'This is a test order: nothing is really sent.') : null],
     read: () => ({ status, version }),
+  });
+}
+
+function recordPayment(order) {
+  const amount = createField('Amount Received (₦) *', textInput({ inputmode: 'decimal', autocomplete: 'off' }));
+  const note = createField('How It Was Received *', textInput({ maxlength: 300, placeholder: 'e.g. Courier transfer, reference 12345' }));
+  const confirm = createCheckbox('The shop has received this money. This cannot be undone.');
+  openAction(order, {
+    action: 'payment', title: 'Record Payment', submitLabel: 'Record Payment', message: 'The payment is recorded.',
+    fields: { amountKobo: amount, note },
+    body: [el('p', {}, `Due for this order: ${formatNaira(order.totalKobo)}. Record it only when the shop has the money, not when the courier has collected it.`), amount.wrap, note.wrap, confirm.wrap],
+    read: ({ showAlert }) => {
+      const amountKobo = parseNairaToKobo(amount.control.value);
+      if (!amountKobo) return showAlert('Enter the amount received.');
+      if (!confirm.control.checked) return showAlert('Tick the box to confirm.');
+      return { amountKobo, note: note.control.value, confirm: true, version: order.version };
+    },
   });
 }
 
@@ -272,7 +290,9 @@ function createActions(order) {
   const canShip = order.carrierName && order.trackingNumber;
   return section(
     'Next Step',
-    order.nextStatuses.length === 0 ? el('p', { className: 'text-sm text-secondary' }, 'Nothing more to do: this is a final status.') : null,
+    order.canRecordPayment ? el('p', { className: 'text-sm text-secondary' }, `${formatNaira(order.totalKobo)} is still to be recorded as received.`) : null,
+    order.canRecordPayment ? el('button', { type: 'button', className: 'btn btn--block btn--primary', onClick: () => recordPayment(order) }, 'Record Payment') : null,
+    order.nextStatuses.length === 0 && !order.canRecordPayment ? el('p', { className: 'text-sm text-secondary' }, 'Nothing more to do: this is a final status.') : null,
     order.status === 'pending' && !order.nextStatuses.includes('confirmed') ? el('p', { className: 'text-sm text-secondary' }, 'It is confirmed by itself once its payment has been verified.') : null,
     order.nextStatuses.map((status) => {
       const isBlocked = status === 'shipped' && !canShip;
@@ -335,7 +355,7 @@ function render(order, notice = '') {
           'div',
           { className: 'cluster', style: { justifyContent: 'space-between' } },
           el('div', {}, el('h2', { className: 'h3 font-mono' }, order.orderNumber), el('span', { className: 'text-xs text-muted' }, `Placed ${formatDateTime(order.createdAt)}`)),
-          el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order.paymentStatus))
+          el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order))
         ),
         createOrderTimeline(order.status),
         order.status === 'pending' && order.expiresAt ? el('p', { className: 'text-sm text-secondary' }, `Without payment by ${formatDateTime(order.expiresAt)}, it is cancelled.`) : null

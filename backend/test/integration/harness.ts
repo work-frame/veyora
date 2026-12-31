@@ -124,7 +124,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-/** Without payment methods, as in the real shop today, no order can be placed through the API. */
+/** Without payment methods, the shop's own list applies. */
 export async function createHarness(name: string, { paymentMethods }: { paymentMethods?: PaymentMethod[] } = {}): Promise<Harness> {
   const databaseUrl = await createTestDatabase(name);
   await migrateTest(databaseUrl);

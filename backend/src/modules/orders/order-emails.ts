@@ -42,6 +42,8 @@ const naira = (kobo: number) =>
 const dateTime = (date: Date) =>
   `${new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'long', timeStyle: 'short' }).format(date)} (Nigerian time)`;
 
+const dueOnDelivery = (order: OrderRow) => order.pay_on_delivery && order.payment_status === 'unpaid' && !isTestOrder(order);
+
 function summary(order: OrderRow, items: OrderItemRow[]): string {
   const lines = items.map((i) => {
     const options = Object.values(i.options).join(', ');
@@ -71,7 +73,7 @@ export function orderShippedEmail(order: OrderRow, items: OrderItemRow[], origin
 
 Carrier: ${order.carrier_name}
 Tracking number: ${order.tracking_number}
-
+${dueOnDelivery(order) ? `\nPlease have ${naira(order.total_kobo)} ready: you pay when your parcel arrives.\n` : ''}
 ${summary(order, items)}
 
 ${viewing(order, origin, token)}`,

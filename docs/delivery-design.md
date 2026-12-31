@@ -915,6 +915,19 @@ The approved states in `checkout-design.md`, section 9, cannot describe these tw
 
 **Must be done before** pay on delivery is offered (D6).
 
+**Update, 2026-12-31.** The owner approved pay on delivery for the launch. Everything but this part is built. Until it is, a refused parcel stays `shipped` and `unpaid`; an administrator can add notes and record a new attempt. The policy below **awaits the owner's decision (D32)**.
+
+| Option | What it means | Consequences |
+| --- | --- | --- |
+| A. The shop bears it | No charge. The order is closed as not delivered. | The shop loses the courier's cost both ways. Simple, and nothing to dispute. |
+| B. A, after one new attempt | The customer is contacted; one more attempt if they agree. Then A. | Saves some sales. Up to one more courier fee for each failure. |
+| C. The customer owes the return cost | A charge after refusing | Hard to collect: the shop holds no money and no card. The website cannot charge it. Must be stated before ordering, and needs a lawyer's view. |
+| D. The delivery fee is paid in advance | Only the goods are paid at the door | Covers part of the loss, but needs online payment or bank transfer first. Not possible for the launch. |
+
+**Recommended: B now, D later.** To limit the loss at launch, the owner can also set a highest order value for pay on delivery, and offer it only where the courier confirms it collects payments.
+
+**What would be built for A or B:** a final order status `returned`, reached only from `shipped` and `unpaid`, with a reason, the administrator and an email without blame; no payment; stock added back separately, once, after someone has checked the goods. It needs a migration, because the database refuses unknown states.
+
 ## 19. Details settled while building checkpoint 3
 
 None changes an approved rule.

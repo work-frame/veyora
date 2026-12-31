@@ -94,7 +94,7 @@ export function createCheckoutService(db: Database, images: ImageStorage, method
     // A guest's email is not proven to be theirs, so they are not told how many orders it has.
     if (recent >= ORDERS_PER_HOUR || (guest && unpaid >= UNPAID_ORDERS)) throw new RateLimitedError(60 * 60);
     if (unpaid >= UNPAID_ORDERS) {
-      throw new AppError('CONFLICT', `You have ${unpaid} unpaid orders. Please pay for or cancel one of them first.`);
+      throw new AppError('CONFLICT', `You have ${unpaid} orders that are still waiting. Please wait until one is confirmed, or cancel one of them first.`);
     }
   }
 
@@ -141,7 +141,7 @@ export function createCheckoutService(db: Database, images: ImageStorage, method
           methodId: terms.methodId, name: terms.methodName, description: terms.methodDescription,
           feeKobo: terms.feeKobo, minDays: terms.minDays, maxDays: terms.maxDays,
         },
-        paymentMethods: methods.map(({ id, name }) => ({ id, name })),
+        paymentMethods: methods.map(({ id, name, payOnDelivery }) => ({ id, name, payOnDelivery })),
         problems,
         totalKobo: complete ? subtotalKobo + terms.feeKobo : null,
         quoteId: complete ? quoteIdOf(owner, lines, terms) : null,

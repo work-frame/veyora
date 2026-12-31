@@ -6,7 +6,7 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { confirmDialog } from '../components/modal.js';
-import { createLostLinkForm, createPaymentBadge, createStatusBadge, createTestBadge } from '../components/order-parts.js';
+import { createLostLinkForm, createPaymentBadge, createStatusBadge, createTestBadge, isDueOnDelivery } from '../components/order-parts.js';
 import { createOrderSummary, createOrderTimeline } from '../components/order-summary.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { showToast } from '../components/toast.js';
@@ -186,6 +186,13 @@ function createNotices(order) {
     order.isTestOrder
       ? el('div', { className: 'alert alert--warning', role: 'status' }, 'This is a test order. No payment was taken, nothing will be delivered, and the delivery fee is a demonstration value.')
       : null,
+    isDueOnDelivery(order) && order.status !== 'delivered'
+      ? el(
+          'div',
+          { className: 'alert alert--info' },
+          `Nothing has been paid yet. You pay ${formatNaira(order.totalKobo)} when your parcel arrives.${order.status === 'pending' ? ' We confirm your order before we send it.' : ''}`
+        )
+      : null,
     order.status === 'cancelled' && order.cancelReason ? el('div', { className: 'alert alert--info' }, CANCEL_REASONS[order.cancelReason]) : null,
     order.status === 'pending' && order.expiresAt
       ? el('div', { className: 'alert alert--warning' }, `This order is not paid yet. Without payment by ${formatDateTime(order.expiresAt)}, it is cancelled.`)
@@ -211,7 +218,7 @@ function renderOrder(order) {
           el('h1', { className: 'font-mono' }, order.orderNumber),
           el('p', { className: 'section__subtitle' }, `Placed on ${formatDate(order.createdAt)}`)
         ),
-        el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status, 'Order: '), createPaymentBadge(order.paymentStatus, 'Payment: '))
+        el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status, 'Order: '), createPaymentBadge(order, 'Payment: '))
       ),
       el('section', { className: 'card stack', 'aria-label': 'Order progress' }, el('h2', { className: 'h4' }, 'Order Progress'), createOrderTimeline(order.status)),
       el(

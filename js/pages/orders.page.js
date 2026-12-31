@@ -127,7 +127,7 @@ async function renderOrders() {
                 el('div', { className: 'font-mono text-sm', style: { fontWeight: '700' } }, order.orderNumber),
                 el('div', { className: 'text-xs text-muted' }, `Placed ${formatDate(order.createdAt)}`)
               ),
-              el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order.paymentStatus))
+              el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order))
             ),
             el(
               'div',

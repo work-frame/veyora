@@ -200,7 +200,7 @@ Nothing is configured yet, so the public lists are empty. Full requests, respons
 
 ## Checkout and orders
 
-Built. No payment method is approved yet, so `POST /orders` answers 503 to every new order.
+Built. The one payment method is `pay_on_delivery`. In a development server with test orders it is `test_order` instead.
 
 | Endpoint | Who | Purpose |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ Built. No payment method is approved yet, so `POST /orders` answers 503 to every
   "subtotalKobo": 1100000,
   "deliveryOptions": [ { "methodId": "...", "name": "...", "description": "", "feeKobo": 123400, "minDays": 2, "maxDays": 5 } ],
   "delivery": { "areaId": "...", "areaName": "...", "areaCovers": "...", "state": "Lagos", "methodId": "...", "name": "...", "description": "", "feeKobo": 123400, "minDays": 2, "maxDays": 5 },
-  "paymentMethods": [], "problems": [], "totalKobo": 1223400, "quoteId": "64 hex characters" }
+  "paymentMethods": [ { "id": "pay_on_delivery", "name": "Pay on delivery", "payOnDelivery": true } ], "problems": [], "totalKobo": 1223400, "quoteId": "64 hex characters" }
 ```
 
 `totalKobo` and `quoteId` are `null` until area and method are chosen, and while there is a problem. `problems[].reason` is `empty_cart`, `unavailable`, `out_of_stock`, `insufficient_stock`, `area_not_served` or `method_not_offered`, with a `variantId` for items.
@@ -232,7 +232,7 @@ Built. No payment method is approved yet, so `POST /orders` answers 503 to every
 
 - Guests must send `contact.email`. For a signed-in customer it may be left out, and must otherwise be the account's.
 - Prices, fees and totals are refused as unknown fields.
-- The response uses the names that the order pages already read (`orderNumber`, `shippingAddressSnapshot`, `items[].nameSnapshot`, `deliveryFeeKobo` and so on), plus `options`, `delivery`, `expiresAt`, `cancelReason` and `canCancel`.
+- The response uses the names that the order pages already read (`orderNumber`, `shippingAddressSnapshot`, `items[].nameSnapshot`, `deliveryFeeKobo` and so on), plus `options`, `delivery`, `expiresAt`, `cancelReason`, `canCancel` and `payOnDelivery`. With `payOnDelivery` and `paymentStatus: "unpaid"`, the total is due when the parcel arrives.
 
 | Status | When |
 | --- | --- |
@@ -268,8 +268,9 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 | Endpoint | Request | Purpose |
 | --- | --- | --- |
 | `GET /admin/orders` | `?search=&status=&paymentStatus=&emailFailed=true&sort=newest\|oldest&page=&pageSize=` | Summaries. `search` looks in number, name and email. |
-| `GET /admin/orders/:id` | | The order as customers see it, unmasked, plus `version`, `nextStatuses`, `userId`, `payOnDelivery`, `guestAccess`, `history` and `emails` |
+| `GET /admin/orders/:id` | | The order as customers see it, unmasked, plus `version`, `nextStatuses`, `userId`, `canRecordPayment`, `guestAccess`, `history` and `emails` |
 | `POST /admin/orders/:id/status` | `{ status, version }`; to cancel also `reason` and `confirm: true` | Move the order on |
+| `.../payment` | `{ amountKobo, note, confirm: true, version }` | Record that a `delivered` pay-on-delivery order was paid in full |
 | `.../dispatch-details` | `{ carrierName, trackingNumber, version }`; `null` clears one before dispatch | Enter or correct them |
 | `.../address-correction` | `{ street?, landmark?, city?, phone?, requestedByCustomer: true, withinDeliveryArea: true, reason, version }` | D28 |
 | `.../contact-email` | `{ email, reason, version }` | Guest orders only. Ends all access and sends a new link. |
@@ -279,7 +280,8 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 | `.../emails` | `{ emailId }` | Send a failed email again |
 
 - **`version`** is the one from the order the administrator is looking at. If the order has changed since, the answer is 409 with `fieldErrors.version`: reload and show it again.
-- **Offer only `nextStatuses`.** Anything else is 409. Asking for the status the order already has changes nothing. A prepaid order cannot be confirmed by hand, and no request can set a payment status.
+- **Offer only `nextStatuses`.** Anything else is 409. Asking for the status the order already has changes nothing. A prepaid order cannot be confirmed by hand.
+- **Being delivered does not make an order paid.** `.../payment` does, only from `unpaid` to `paid`, only once `delivered`, and only with exactly the order's total: otherwise 409, with `fieldErrors.amountKobo` for a wrong amount. Repeating it changes nothing. Never for a test order. It cannot be undone.
 - `shipped` needs both dispatch details: 409 with `fieldErrors.carrierName` or `trackingNumber`.
 - Cancelling a paid order makes its refund due (`refund_due`). Making the refund is Phase 6.
 

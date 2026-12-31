@@ -62,7 +62,7 @@ export const quoteResponse = z.strictObject({
     })
     .nullable(),
   /** Empty while ordering is switched off. */
-  paymentMethods: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+  paymentMethods: z.array(z.strictObject({ id: z.string(), name: z.string(), payOnDelivery: z.boolean() })),
   problems: z.array(
     z.strictObject({
       reason: z.enum(['empty_cart', 'unavailable', 'out_of_stock', 'insufficient_stock', 'area_not_served', 'method_not_offered']),

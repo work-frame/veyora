@@ -13,7 +13,7 @@ It contains no delivery price, carrier, delivery time or express option, because
 - An order, its reservations, its history and its emails are saved in one transaction, or not at all.
 - Delivery fees come from a table that administrators edit. It starts without fees, and a state without one cannot be ordered to.
 - Guests view their orders through a private link sent by email. Cancelling needs a second, single-use link.
-- Real orders stay switched off until a payment method is approved and built (Phase 6).
+- Pay on delivery is approved and built (owner, 2026-12-31). Online payments stay switched off until they are built (Phase 6).
 
 ## 2. Approved decisions
 
@@ -268,7 +268,7 @@ This section is the only definition of these states. Other sections and document
 
 | Payment status of an order | Meaning |
 | --- | --- |
-| `unpaid` | Pay on delivery, cash not collected (only if offered, D6) |
+| `unpaid` | Pay on delivery, payment not recorded yet |
 | `pending`, `failed` | Waiting for payment; the last attempt failed and can be repeated until the deadline |
 | `paid` | Verified with the provider. For a bank transfer or cash, recorded by an administrator (if offered, D6). |
 | `refund_due` | We hold the customer's money for an order that will not be sent |
@@ -423,6 +423,10 @@ The only reason for it was convenience: someone who reordered may not want both.
 ### Why Phase 5 can be built first
 
 Phase 5 stores the reason for every cancellation, has all payment statuses, and enforces section 9 in the database. Phase 6 adds tables and provider calls without changing any of these meanings.
+
+### Pay on delivery
+
+An administrator accepts the order (R2), prepares and dispatches it (R4) and marks it as delivered. It is still `unpaid`: the courier has the money, not the shop. When the shop has received the full amount, an administrator records it (`unpaid` to `paid`, stock unchanged). Such an order has no deadline and does not expire; until it is accepted, the customer or an administrator can cancel it. Its history is the record of the payment. The table `payments` is for online payments.
 
 ## 11. Cancelling and dispatch
 
@@ -684,7 +688,7 @@ Applied migrations are not edited; all of this is in `0006_stock_reservations`.
 | Late payment without stock | Verified, never confirmed, refunded | The customer waits for a refund, and someone must work through the review list |
 | A slow or failed refund holds stock | Review list, alerts, and a refund paid another way can be recorded | Those units cannot be sold until then. This is the price of never releasing paid stock early. |
 | A refund recorded by hand is wrong | Reference and note required; audited; administrators only | The software cannot verify it |
-| Pay on delivery refused at the door | Nothing yet | Not designed. Needed before pay on delivery is offered (D6). |
+| Pay on delivery refused at the door | Nothing yet | Awaits the owner's policy: `delivery-design.md`, P6-R2 |
 | Units go missing after they were sold | Counts below reserved are refused and list the orders | A person must decide which order is not fulfilled |
 | Packed parcels are missed in a count | Explained on the count form | A counting mistake can still make stock wrong |
 | Stolen or forwarded view link | View only, 30 days, can be ended | Whoever holds it sees the name and address until then |

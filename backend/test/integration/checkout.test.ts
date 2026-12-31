@@ -50,7 +50,7 @@ test('a quote shows the exact cost and changes nothing', async () => {
   const full = await quote(guest);
   assert.deepEqual([full.subtotalKobo, full.delivery?.feeKobo, full.totalKobo], [450_249, 123_400, 573_649]);
   assert.deepEqual([full.delivery?.state, full.delivery?.areaName, full.delivery?.name], ['Lagos', area.name, method.name]);
-  assert.deepEqual(full.paymentMethods, TEST_METHODS.map(({ id, name }) => ({ id, name })));
+  assert.deepEqual(full.paymentMethods, TEST_METHODS.map(({ id, name, payOnDelivery }) => ({ id, name, payOnDelivery })));
   assert.match(full.quoteId ?? '', /^[0-9a-f]{64}$/);
   assert.equal((await quote(guest)).quoteId, full.quoteId, 'the same as long as nothing changes');
   assert.deepEqual(await h.db.selectFrom('product_variants').selectAll().orderBy('id').execute(), before);
@@ -322,7 +322,7 @@ test('without an approved payment method, nothing can be ordered', async () => {
   const { createApp } = await import('../../src/app.ts');
   const { Client: Browser } = await import('./harness.ts');
   const item = await variant();
-  const app = createApp({ env: testEnv, logger: silentLogger, db: h.db, mailer: { send: async () => {} }, background: h.background, images: testImages });
+  const app = createApp({ env: testEnv, logger: silentLogger, db: h.db, mailer: { send: async () => {} }, background: h.background, images: testImages, paymentMethods: [] });
   await withServer(app, async (url) => {
     const guest = new Browser(url);
     await fill(guest, { [item.id]: 1 });

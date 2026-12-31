@@ -5,13 +5,14 @@ import type { OrderEventKind, OrderRow } from '../../db/schema.ts';
 import { runTransaction } from '../../db/transaction.ts';
 import { AppError } from '../../lib/errors.ts';
 import type {
-  arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, resendEmailBody,
+  arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, recordPaymentBody, resendEmailBody,
 } from './admin-orders.schemas.ts';
 import type { Arrangement } from './arrangements.ts';
 import { endAllAccess } from './order-access.ts';
 import { queueEventEmail, queueOrderLink } from './order-emails.ts';
 import { applyToOrder, type OrderEvent } from './order-stock.ts';
 import { orderNotFound } from './orders.reader.ts';
+import { isTestOrder } from './test-orders.ts';
 
 /**
  * What administrators do with orders. Every action locks the order first, like
@@ -36,6 +37,12 @@ export function nextStatuses(order: Pick<OrderRow, 'status' | 'pay_on_delivery'>
       return [];
   }
 }
+
+/** Never a test order: nothing was sold, so nothing can be received. */
+export const canRecordPayment = (order: Pick<OrderRow, 'status' | 'payment_status' | 'pay_on_delivery' | 'payment_method'>): boolean =>
+  order.status === 'delivered' && order.payment_status === 'unpaid' && order.pay_on_delivery && !isTestOrder(order);
+
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: kobo % 100 === 0 ? 0 : 2 })}`;
 
 function refusal(order: OrderRow, to: NextStatus): string {
   if (to === 'confirmed' && order.status === 'pending') return 'This order is confirmed only when its payment has been verified.';
@@ -93,6 +100,21 @@ export function createAdminOrderService(db: Database) {
           cancelled: order.payment_status === 'paid' ? 'cancelledAfterPayment' : 'cancelledByAdministrator',
         }[input.status] as OrderEvent;
         if (!(await applyToOrder(tx, id, event, actorId, input.reason))) throw conflict(refusal(order, input.status), 'status');
+      }),
+
+    /** The stock is untouched: it left when the order was dispatched. Repeating it changes nothing. */
+    recordPayment: (id: string, actorId: string, input: z.output<typeof recordPaymentBody>) =>
+      change(id, async (tx, order) => {
+        if (isTestOrder(order)) throw conflict('This is a test order. It can never be marked as paid.');
+        if (!order.pay_on_delivery) throw conflict('Only a payment on delivery is recorded by hand.');
+        if (input.amountKobo !== order.total_kobo) {
+          const message = `The amount due is ${naira(order.total_kobo)}. Record the payment only when all of it has been received. Until then, add a note.`;
+          throw new AppError('CONFLICT', message, { amountKobo: message });
+        }
+        if (order.payment_status === 'paid') return;
+        assertSeen(order, input.version);
+        if (!canRecordPayment(order)) throw conflict('A payment on delivery is recorded after the order is marked as delivered.');
+        await applyToOrder(tx, id, 'paidOnDelivery', actorId, `${naira(order.total_kobo)} received on delivery. ${input.note}`);
       }),
 
     saveDispatchDetails: (id: string, actorId: string, input: z.output<typeof dispatchDetailsBody>) =>

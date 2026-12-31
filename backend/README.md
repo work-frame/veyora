@@ -31,7 +31,7 @@ npm run db:seed
 
 ### Test orders
 
-No real payment method exists, so checkout refuses orders. To try the whole shop on your own computer, set `ALLOW_TEST_ORDERS=true` in `.env`, then load **invented** delivery areas and fees (needs an admin and an empty delivery configuration):
+The shop offers pay on delivery, but has no delivery areas until you enter them. To try the whole shop on your own computer without real orders, set `ALLOW_TEST_ORDERS=true` in `.env`, then load **invented** delivery areas and fees (needs an admin and an empty delivery configuration):
 
 ```sh
 npm run db:seed:demo-delivery

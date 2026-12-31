@@ -114,7 +114,7 @@ The guest cart comes only from the caller's own cookie, and its token stops work
 
 ## Checkout, orders and stock reservation
 
-**Approved and built,** except payments (Phase 6). `POST /orders` exists but refuses every real order, because the list of payment methods in `src/modules/orders/payment-methods.ts` is empty until one is approved. Test orders exist only in `src/dev/`, which is not part of the build. The full design is in `checkout-design.md`. In short:
+**Approved and built,** except online payments (Phase 6). The approved methods are listed in `src/modules/orders/payment-methods.ts`: today only pay on delivery. Test orders exist only in `src/dev/`, which is not part of the build. The full design is in `checkout-design.md`. In short:
 
 - Guests can order without an account (D4). Product prices include VAT, and checkout never adds it (D8).
 - The customer confirms a quote. The server recalculates it when the order is placed and refuses if anything differs.

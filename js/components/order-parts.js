@@ -15,7 +15,7 @@ const STATUS = {
 };
 
 const PAYMENT = {
-  unpaid: ['badge--neutral', 'Not paid'],
+  unpaid: ['badge--neutral', 'Not paid'], // Only possible with pay on delivery.
   pending: ['badge--warning', 'Awaiting payment'],
   failed: ['badge--danger', 'Payment failed'],
   paid: ['badge--success', 'Paid'],
@@ -30,12 +30,18 @@ export const ORDER_STATUSES = choices(STATUS);
 export const PAYMENT_STATUSES = choices(PAYMENT);
 export const statusLabel = (status) => STATUS[status]?.[1] || PAYMENT[status]?.[1] || status;
 
+export const isDueOnDelivery = (order) => Boolean(order.payOnDelivery) && order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && !order.isTestOrder;
+
 function badge([className, label] = ['badge--neutral', 'Unknown'], prefix = '') {
   return el('span', { className: `badge ${className}` }, `${prefix}${label}`);
 }
 
 export const createStatusBadge = (status, prefix = '') => badge(STATUS[status], prefix);
-export const createPaymentBadge = (status, prefix = '') => badge(PAYMENT[status], prefix);
+/** An unpaid order says when the money is due. A test order never is. */
+export const createPaymentBadge = (order, prefix = '') =>
+  isDueOnDelivery(order)
+    ? badge(order.status === 'delivered' ? ['badge--warning', 'Payment not recorded'] : ['badge--warning', 'Pay on delivery'], prefix)
+    : badge(PAYMENT[order.paymentStatus], prefix);
 export const createTestBadge = (order) => (order.isTestOrder ? el('span', { className: 'badge badge--danger' }, 'Test order') : null);
 
 /** For guests who lost the email: sends a new link to the order's own address. */

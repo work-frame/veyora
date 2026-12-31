@@ -25,7 +25,7 @@ export const adminOrdersQuery = z.strictObject({
   sort: z.enum(['newest', 'oldest']).default('newest'),
 });
 
-/** The payment status is never set here: it follows from verified payments and refunds. */
+/** The payment status is never set here: see recordPaymentBody. */
 export const changeStatusBody = z
   .strictObject({
     status: z.enum(['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'], 'Choose a status.'),
@@ -36,6 +36,15 @@ export const changeStatusBody = z
   .refine((v) => v.status !== 'cancelled' || v.reason, { path: ['reason'], message: 'Give a reason.' })
   .refine((v) => v.status !== 'cancelled' || v.confirm, { path: ['confirm'], message: 'Confirm that you want to cancel this order.' })
   .refine((v) => v.status === 'cancelled' || (v.reason === undefined && v.confirm === undefined), { path: ['reason'], message: 'Only a cancellation has a reason. Use a note instead.' });
+
+/** Pay on delivery only. The amount is typed, so that a wrong one is noticed: it must be the total of the order. */
+export const recordPaymentBody = z.strictObject({
+  amountKobo: z.int('Enter the amount received.').min(1, 'Enter the amount received.').max(1_000_000_000_000_000, 'Enter the amount received.'),
+  /** How it reached the shop, such as the courier's reference. */
+  note: text(3, 300, 'Say how the money was received.'),
+  confirm: z.literal(true, 'Confirm that the shop has received the money.'),
+  version,
+});
 
 const dispatchText = (message: string) => text(2, 100, message).nullable();
 export const dispatchDetailsBody = z.strictObject({
@@ -108,6 +117,7 @@ export const adminOrderSummary = z.strictObject({
   customerEmail: z.string(),
   isGuest: z.boolean(),
   isTestOrder: z.boolean(),
+  payOnDelivery: z.boolean(),
   itemCount: z.int(),
   totalKobo: z.int(),
   hasFailedEmail: z.boolean(),
@@ -118,7 +128,8 @@ export const adminOrderPage = pageOf(adminOrderSummary);
 export const adminOrderResponse = orderResponse.extend({
   version: z.int(),
   userId: z.uuid().nullable(),
-  payOnDelivery: z.boolean(),
+  /** Delivered on a promise to pay, and the money is not recorded yet. */
+  canRecordPayment: z.boolean(),
   /** What the order's status can be changed to now. */
   nextStatuses: z.array(changeStatusBody.shape.status),
   /** For guest orders: links and browsers that can open it now. Never the tokens. */

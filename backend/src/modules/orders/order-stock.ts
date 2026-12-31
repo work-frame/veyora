@@ -48,6 +48,11 @@ const TRANSITIONS = {
     status: ['shipped'], payment: ['paid', 'unpaid', 'refunded'],
     to: { status: 'delivered' }, stock: 'unchanged', reason: 'Order delivered',
   },
+  /** Recorded by an administrator. Being delivered does not mean being paid. */
+  paidOnDelivery: {
+    status: ['delivered'], payment: ['unpaid'],
+    to: { payment_status: 'paid' }, stock: 'unchanged', reason: 'Payment received on delivery',
+  },
   expired: {
     status: ['pending'], payment: notPaid,
     to: { status: 'cancelled', cancel_reason: 'expired' }, stock: 'released', reason: 'Order expired',

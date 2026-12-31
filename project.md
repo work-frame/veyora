@@ -20,7 +20,9 @@
 | Part | State on 2026-12-31 |
 | --- | --- |
 | Storefront, accounts, catalogue, variants, cart | Implemented and tested |
-| Checkout, orders, tracking, cancellation | Implemented and tested, but **the real shop accepts no order until a payment method is approved (D6)** |
+| Checkout, orders, tracking, cancellation | Implemented and tested |
+| Pay on delivery, with payments recorded by an administrator | Implemented and tested through the API; browser journey to do |
+| Pay on delivery: refused or undeliverable parcels | **Awaiting a business decision (D32).** Such an order stays "shipped" until this is built. |
 | Admin: products, categories, inventory, orders, delivery | Implemented and tested. No customers page. |
 | Supabase PostgreSQL: restricted role, Row Level Security (0012) | Implemented and tested on PostgreSQL 17; awaiting a project |
 | Supabase Storage | Implemented and tested against a fake service; awaiting a project |
@@ -30,7 +32,7 @@
 | Deployment files, upload clean-up, product edit conflicts, Chrome, Safari | Not completed |
 | Online payments (Paystack) | Not started. **At risk:** it needs a verified merchant account, and its own refund handling (P6-R1) before real money is accepted. |
 
-**Not realistic by 2 January unless the accounts already exist:** online card payments in the real shop. A method without a provider, such as pay on delivery, is smaller, but needs a rule for refused parcels first (P6-R2).
+**Not part of this launch:** online payments. The owner approved pay on delivery for the launch and Paystack afterwards.
 
 ---
 
@@ -50,7 +52,7 @@
 
 How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-20261231-122047.dump`, with checksum) was restored into a separate PostgreSQL 17 container, where schema and data were identical to the original. There 0011 was applied, undone and applied again. Afterwards the development schema was identical to the rehearsed one, all its new constraints, triggers and indexes were valid, and the only changed data was the new row in `schema_migrations`. Afterwards only its first comment, which still called it a proposal, was corrected.
 
-**Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. The list of real payment methods is still empty.
+**Test orders (development only):** built on 2026-12-31 with the owner's approval. See "Test orders" in `docs/security.md`. It is separate from pay on delivery, the shop's real method.
 
 **Demonstration:** prepared on 2026-12-31 on the local development database, see [`docs/demo.md`](docs/demo.md). A verified backup was made before and after. The complete customer, guest and administrator walk passed there in Firefox. The production build refuses to start on this database.
 
@@ -90,7 +92,9 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 | D5g | Which carriers? | None; typed on each order, so not needed by the software | Launch |
 | D24, D25, D30 | Refund policy; no collection from a shop; smallest launch | As designed; the refund policy needs a lawyer's answers | Launch |
 | D26 | How long to wait for a customer who does not answer about their address? | 5 working days is only a suggestion | Handling orders |
-| D6 | Payment provider and methods? | Paystack, test mode first. Decide separately on bank transfer and pay on delivery. | Phase 6 |
+| D32 | Pay-on-delivery parcel refused or undeliverable: what happens, and who pays? | Option B in `docs/delivery-design.md`, P6-R2: one new attempt, then closed; the shop bears the cost | **Launch** |
+| D33 | How do customers pay the courier: cash, transfer, card? Is there a highest order value? | Ask the courier what it collects. A limit is wise at first. | Launch |
+| D6 | Which online payment provider? | Paystack, after the launch, test mode first | Phase 6 |
 | D7 | Which email service will send confirmations and resets? | Any SMTP provider with TLS. Development uses a local mail catcher. | Launch: nobody can register without it |
 | D11 | How long may an order stay unpaid? | 1 hour online, 24 hours bank transfer | Phase 6 |
 | D13 | Should the shop be emailed about new orders, and where? | Yes; address needed | Launch |
@@ -101,6 +105,8 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 ### Decisions made
 
+- D6, in part (owner, 2026-12-31): pay on delivery for the launch. Paystack follows later.
+- Deadline (client, 2026-12-31): 2 January 2027.
 - D17 (owner, 2026-12-31): an admin page for delivery, in the existing style.
 - D1 (owner, 2026-12-27): single store, not a marketplace.
 - D2 (owner, 2026-12-27): exactly two roles, `customer` and `admin`.
@@ -174,6 +180,7 @@ Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integ
 | 5, quotes and orders | 207 of 207 | 38 (one missed at first; the test was corrected) | Upgrade and undo of 0009; buyers competing for the last units; changes still being saved while a customer orders; concurrency tests repeated 3 times |
 | 5, guest access and order emails | 242 of 242 | 47 (4 missed at first; the tests were extended) | Real server processes killed and stopped while sending; a fake mail server that refuses, delays and accepts; upgrade and undo of 0010 with an existing order; concurrency tests repeated 6 times. A test helper that disturbed parallel tests was found and fixed. |
 | 5, orders for administrators | 270 of 270 | 50 (one missed at first; the test was extended) | Administrators, customers and expiry acting on the same order at once; upgrade and undo of 0011; concurrency tests repeated 8 times. One of the repeats found a real defect: a second click on "send again" could delay the email by up to a minute. Fixed. |
+| Pay on delivery | 289 of 289; unit 25 of 25 | – | |
 | Supabase preparation, edit conflicts | 282 of 282; unit 25 of 25 | 4 | Every integration test now runs the server as the restricted role |
 | Test orders | 275 of 275 | 14 | Real server processes started with eight right and wrong configurations; the production build contains no test-order code and starts on a clean database |
 

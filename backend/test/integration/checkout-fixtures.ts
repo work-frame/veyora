@@ -6,7 +6,7 @@ import { createCategory, createProduct, setUpAdmin, unique } from './catalog-fix
 import { deliveryFixtures } from './delivery-fixtures.ts';
 import type { Client, Harness, Reply } from './harness.ts';
 
-/** Invented, like every fee and area here. The shop itself has no payment method yet. */
+/** Invented, like every fee and area here. The shop's own list is in payment-methods.ts. */
 export const TEST_METHODS: PaymentMethod[] = [
   { id: 'test_online', name: 'Test online payment', payOnDelivery: false, expiresAfterMinutes: 60 },
   { id: 'test_on_delivery', name: 'Test pay on delivery', payOnDelivery: true, expiresAfterMinutes: null },

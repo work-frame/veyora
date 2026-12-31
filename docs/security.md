@@ -117,7 +117,7 @@ Limits: the database owner can disable triggers, until the API gets its own role
 | Double orders | The cart lock, and one order per customer and key |
 | Holding stock without paying | Limits per address, account and guest email. Overdue orders expire every minute. |
 | Changed records | Triggers keep the terms of an order and its history as they were |
-| Real orders too early | The list of payment methods is empty **in code**. No setting can switch it on. |
+| Payment methods | Listed **in code**: only pay on delivery is approved. No setting can add another. |
 
 ## Guest access and order emails (Phase 5)
 
@@ -144,7 +144,7 @@ Limit of guest checkout: someone who types another person's email as a guest use
 | --- | --- |
 | Who can do it | Administrators only. The role is read from the database for every request, and the administrator is taken from the session. |
 | Invalid states | The server offers and accepts only approved changes, and the database checks them again together with stock and payment |
-| Payment status | No request can set it |
+| Payment status | Only one request can set it, for a delivered pay-on-delivery order. It needs the exact total, a note, a confirmation and the current version, and is recorded with the administrator's name. |
 | Acting on an outdated page | Every change needs the version that was seen, so a parcel cannot be sent to an address that has just been corrected |
 | Changes without a trace | The database refuses a changed address, email or tracking number that is not in the history with both values. The history cannot be edited or deleted. |
 | Prices, fee and delivery terms | Cannot be changed by anyone after ordering |
@@ -154,15 +154,15 @@ Limits: software cannot check that the customer really asked or agreed, or that 
 
 ## Test orders (development only)
 
-"Test order – no payment taken" lets the shop be demonstrated before a payment method exists.
+"Test order – no payment taken" lets the shop be demonstrated without real orders.
 
 | Concern | Protection |
 | --- | --- |
-| Reaching production | The method is defined in `backend/src/dev/`, which the build leaves out. The list of real methods stays empty. The application refuses to be built with it when `NODE_ENV` is `production`. |
+| Reaching production | The method is defined in `backend/src/dev/`, which the build leaves out. It is never in the list of real methods. The application refuses to be built with it when `NODE_ENV` is `production`. |
 | A client sending `test_order` by hand | Refused like any unknown method; nothing is saved |
 | Wrong configuration | Needs `ALLOW_TEST_ORDERS=true` **and** `NODE_ENV=development` set explicitly **and** site, database and mail catcher on this computer. Otherwise the server does not start. |
 | Test data in the real shop | The real server refuses a database that ever held a test order or a demonstration fee, even if the fee was renamed |
-| Looking paid | The payment status stays `unpaid`, also after delivery. No payment event is recorded, and no request can set one. |
+| Looking paid | The payment status stays `unpaid`, also after delivery. No payment event is recorded, and recording a payment is refused for a test order. |
 | Mistaken for a real order | `isTestOrder` in every order response, the method's name in the order, and "[TEST ORDER]" in every email |
 | Emails to real people | Only a mail catcher on this computer is accepted. A server without test orders refuses the database, so waiting emails cannot leave later either. |
 

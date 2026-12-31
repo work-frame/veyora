@@ -38,7 +38,7 @@ const load = createLoader(tableMount, () => adminService.listOrders(state), (dat
               {},
               el('td', {}, el('div', { className: 'font-mono text-xs' }, o.orderNumber), createTestBadge(o), o.hasFailedEmail ? el('div', {}, el('span', { className: 'badge badge--danger' }, 'Email failed')) : null),
               el('td', {}, el('div', { style: { fontWeight: '500' } }, o.customerName), el('div', { className: 'text-xs text-muted wrap-anywhere' }, `${o.customerEmail}${o.isGuest ? ' (guest)' : ''}`)),
-              el('td', {}, createPaymentBadge(o.paymentStatus)),
+              el('td', {}, createPaymentBadge(o)),
               el('td', {}, createStatusBadge(o.status)),
               el('td', { className: 'text-secondary' }, formatDateTime(o.createdAt)),
               el('td', { className: 'col-num' }, formatNaira(o.totalKobo), el('div', { className: 'text-xs text-muted' }, `${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}`)),

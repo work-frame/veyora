@@ -228,7 +228,10 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
       quote.paymentMethods.length === 0
         ? el('p', { className: 'text-sm text-secondary' }, 'Ordering is not available yet, because no payment method has been set up. Your cart is kept.')
         : quote.paymentMethods.map((method) =>
-            radioCard({ group: 'paymentMethodId', value: method.id, checked: method.id === paymentId, title: method.name, onChange: () => { paymentId = method.id; render(); } })
+            radioCard({ group: 'paymentMethodId', value: method.id, checked: method.id === paymentId, title: method.name,
+              text: method.payOnDelivery && method.id !== TEST_METHOD ? 'Nothing is charged now. We confirm your order, and you pay the full amount when your parcel arrives.' : '',
+              onChange: () => { paymentId = method.id; render(); },
+            })
           ),
       paymentId === TEST_METHOD
         ? el('div', { className: 'alert alert--warning text-sm' }, 'This is a test order on a development server. Nothing is charged, nothing will be delivered, and the delivery fees are demonstration values.')

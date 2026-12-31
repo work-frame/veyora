@@ -49,6 +49,7 @@ export function createOrderReader(db: Database, images: ImageStorage) {
         },
         customerNote: o.customer_note || null,
         paymentMethod: o.payment_method_name,
+        payOnDelivery: o.pay_on_delivery,
         isTestOrder: isTestOrder(o),
         expiresAt: o.expires_at?.toISOString() ?? null,
         deliveryMethod: o.delivery_method_name,
