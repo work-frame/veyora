@@ -4,7 +4,7 @@ import { createDatabase } from './db/pool.ts';
 import { Background } from './lib/background.ts';
 import { createLogger } from './lib/logger.ts';
 import { createSmtpMailer } from './mail/mailer.ts';
-import { createDiskImageStorage } from './modules/media/image-storage.ts';
+import { createImageStorage } from './modules/media/create-image-storage.ts';
 import { purgeExpiredCarts } from './modules/cart/cart.service.ts';
 import { purgeExpiredAuthData } from './modules/auth/auth.service.ts';
 import { purgeExpiredOrderAccess } from './modules/orders/order-access.ts';
@@ -27,7 +27,7 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
   const db = createDatabase(env, logger);
   const background = new Background(logger);
   const mailer = createSmtpMailer(env);
-  const images = createDiskImageStorage(env.UPLOAD_DIR, env.PUBLIC_ORIGIN);
+  const images = createImageStorage(env);
 
   if (!testing) {
     try {

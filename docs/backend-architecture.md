@@ -62,21 +62,13 @@ A module may read another's tables in a query, but writes them only through that
 
 PostgreSQL stores only an image's https address or storage key. Files go through the small `ImageStorage` interface. Today it writes to `UPLOAD_DIR` and the API serves them at `/media/`; an object-storage version can replace it without touching the catalogue or the database.
 
-Two pieces of work remain before launch. Both are designed but **not implemented**.
+With `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set, `supabase-image-storage.ts` is used instead: uploads still go through Express, and browsers load the images straight from a public bucket. Only the server has the key, so nobody else can add or change images. `npm run storage:prepare` creates the bucket with its limits (5 MB; JPEG, PNG, WebP).
 
 ### Removing photo metadata
 
-Phone photos can contain the location where they were taken, and uploads are currently stored unchanged. The upload route should re-encode each image before `images.save()`:
+`clean-image.ts` writes every upload again from its pixels, with `sharp`. This removes the location and camera details, applies the rotation stored in the photo, limits it to 2,000 pixels a side, and refuses damaged files and files that only pretend to be images. Images uploaded before 2026-12-31 were stored unchanged; the only one is a demonstration image.
 
-```ts
-await sharp(data, { limitInputPixels: 40_000_000 }).autoOrient().toFormat(format).toBuffer();
-```
-
-- `sharp` drops EXIF and GPS data unless told to keep it. `autoOrient()` must come first: it applies the rotation stored in the metadata, or phone photos would appear sideways.
-- It also refuses files that only pretend to be images, and the pixel limit stops small files that expand to huge ones.
-- Tried on 2026-12-27 with sharp 0.35.6, outside the project: JPEG, PNG and WebP all came out upright and without EXIF, and a fake PNG was refused.
-- Cost: one dependency (Apache-2.0) with a platform-specific binary, about 20 MB installed. Removing the metadata bytes by hand was rejected: it means a parser for each format and loses the rotation.
-- Do this before real photos are uploaded. Otherwise the existing files must be processed once as well.
+One piece of work remains, designed but **not implemented**:
 
 ### Cleaning up unused uploads
 

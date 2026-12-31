@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import sharp from 'sharp';
 import { testEnv } from '../helpers.ts';
 import { createHarness } from './harness.ts';
 import { createCategory, createProduct, setUpAdmin, tshirt, unique } from './catalog-fixtures.ts';
@@ -265,8 +266,10 @@ test('images: order sets the primary, and a variant uses only its own product\'s
   }
 });
 
+const picture = () => sharp({ create: { width: 6, height: 4, channels: 3, background: '#0a7d4f' } });
+
 test('uploads are checked by content, stored under a random name, and served safely', async () => {
-  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('pixels')]);
+  const png = await picture().png().toBuffer();
   const res = await admin.upload('/admin/images', png, 'image/jpeg');
   assert.equal(res.status, 201);
   assert.match(res.body.data.storageKey, /^[0-9a-f-]{36}\.png$/, 'typed by content, not by the header');
@@ -277,13 +280,33 @@ test('uploads are checked by content, stored under a random name, and served saf
   assert.equal(served.headers.get('content-type'), 'image/png');
   assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
   assert.match(served.headers.get('cache-control') ?? '', /immutable/);
-  assert.deepEqual(Buffer.from(await served.arrayBuffer()), png);
+  const pixels = (data: Buffer) => sharp(data).raw().toBuffer();
+  assert.deepEqual(await pixels(Buffer.from(await served.arrayBuffer())), await pixels(png));
 
   const html = Buffer.from('<script>alert(1)</script>');
   assert.equal((await admin.upload('/admin/images', html, 'image/png')).status, 400);
   assert.equal((await admin.upload('/admin/images', html, 'image/svg+xml')).status, 400);
   assert.equal((await admin.upload('/admin/images', Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024)]), 'image/png')).status, 413);
   assert.equal((await admin.patch(`/admin/products/${product.id}`, { images: [{ storageKey: '00000000-0000-4000-8000-000000000000.png' }] })).status, 400);
+});
+
+test('the place and camera hidden in a phone photo are not published, and it stays upright', async () => {
+  const photo = await picture().withExif({ IFD0: { Make: 'SecretPhone' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '6/1 27/1 0/1' } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  assert.ok(photo.includes('SecretPhone') && (await sharp(photo).metadata()).exif, 'the test photo really has metadata');
+  const res = await admin.upload('/admin/images', photo, 'image/jpeg');
+  assert.equal(res.status, 201);
+  const published = Buffer.from(await (await fetch(`${h.baseUrl}/media/${res.body.data.storageKey}`)).arrayBuffer());
+  const { exif, xmp, orientation, width, height } = await sharp(published).metadata();
+  assert.deepEqual({ exif, xmp, orientation, width, height }, { exif: undefined, xmp: undefined, orientation: undefined, width: 4, height: 6 });
+  assert.ok(!published.includes('SecretPhone'));
+
+  const large = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#fff' } }).webp().toBuffer();
+  const { storageKey } = (await admin.upload('/admin/images', large, 'image/webp')).body.data;
+  const shrunk = await sharp(Buffer.from(await (await fetch(`${h.baseUrl}/media/${storageKey}`)).arrayBuffer())).metadata();
+  assert.deepEqual([shrunk.format, shrunk.width, shrunk.height], ['webp', 2000, 1000]);
+
+  const pretender = Buffer.concat([photo.subarray(0, 3), Buffer.from('<script>alert(1)</script>')]);
+  assert.equal((await admin.upload('/admin/images', pretender, 'image/jpeg')).status, 400);
 });
 
 test('only stored images are served, and nothing outside the upload directory', async () => {
@@ -305,7 +328,7 @@ test('only stored images are served, and nothing outside the upload directory', 
 });
 
 test('removing an image never breaks another product that uses the same upload', async () => {
-  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('shared')]);
+  const png = await picture().png().toBuffer();
   const { storageKey, url } = (await admin.upload('/admin/images', png, 'image/png')).body.data;
   const images = [{ storageKey }];
   const [edited, deleted, kept] = [

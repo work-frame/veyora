@@ -11,7 +11,7 @@ import { createCategoryBody, createProductBody } from '../modules/catalog/catalo
 import { createCategoryService } from '../modules/catalog/categories.service.ts';
 import { loadSampleCatalogue, toProductInput } from './sample-catalogue.ts';
 import { createProductWriter } from '../modules/catalog/product-writer.ts';
-import { createDiskImageStorage } from '../modules/media/image-storage.ts';
+import { createImageStorage } from '../modules/media/create-image-storage.ts';
 
 const env = parseEnv(process.env);
 const db = createDatabase(env, createLogger(env));
@@ -25,7 +25,7 @@ try {
 
   const sample = await loadSampleCatalogue();
   const categories = createCategoryService(db);
-  const products = createProductWriter(db, createDiskImageStorage(env.UPLOAD_DIR, env.PUBLIC_ORIGIN));
+  const products = createProductWriter(db, createImageStorage(env));
   const categoryIds = new Map<string, string>();
   for (const { id, name, slug, description, imageUrl, sortOrder, isActive } of sample.categories) {
     const input = parseInput(createCategoryBody, { name, slug, description, imageUrl, sortOrder, isActive });

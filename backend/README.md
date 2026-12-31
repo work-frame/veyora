@@ -47,6 +47,7 @@ npm run db:seed:demo-delivery
 | `npm test` | Both |
 | `npm run build` then `npm start` | Compiled server (reads real environment variables, not `.env`) |
 | `npm run db:migrate` | Apply new migrations |
+| `npm run storage:prepare` | Create the image bucket in Supabase Storage, if configured |
 | `npm run db:stop` | Stop PostgreSQL and the mail catcher, keeping database data |
 
 The integration tests create and erase their own `veyora_<name>_test` databases, one per file, so they run in parallel. Your development data is not touched.

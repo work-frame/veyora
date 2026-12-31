@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto';
+import { AppError } from '../../lib/errors.ts';
+import { STORAGE_KEY, type ImageStorage } from './image-storage.ts';
+
+const TIMEOUT_MS = 15_000;
+const CONTENT_TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
+/** Uploads are at most 2 MB, but a PNG can grow a little when it is written again. */
+const MAX_BYTES = 5 * 1024 * 1024;
+
+export interface SupabaseStorageSettings {
+  url: string;
+  /** A server-side key. It bypasses every storage policy, so it never leaves this process. */
+  secretKey: string;
+  bucket: string;
+}
+
+const unavailable = (cause: unknown) =>
+  new AppError('SERVICE_UNAVAILABLE', 'Images cannot be stored right now. Please try again.', undefined, { cause });
+
+function createClient({ url, secretKey }: SupabaseStorageSettings) {
+  // New keys (sb_secret_...) are not tokens and go in `apikey` only; the older service_role key is needed in both.
+  const auth: Record<string, string> = { apikey: secretKey, ...(secretKey.startsWith('sb_') ? {} : { authorization: `Bearer ${secretKey}` }) };
+  return async (method: string, path: string, body?: Buffer | object, headers: Record<string, string> = {}): Promise<Response> => {
+    try {
+      return await fetch(`${url}/storage/v1${path}`, {
+        method,
+        headers: { ...auth, ...(body && !Buffer.isBuffer(body) ? { 'content-type': 'application/json' } : {}), ...headers },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(body ? { body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body) } : {}),
+      });
+    } catch (err) {
+      throw unavailable(err);
+    }
+  };
+}
+
+/** The answer of the storage service, for the log. It never contains the key. */
+const failure = async (what: string, res: Response) =>
+  unavailable(new Error(`Supabase Storage: ${what} answered ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`));
+
+/** Images are public, like the shop itself, and browsers load them directly from Supabase. Only this server can add them. */
+export function createSupabaseImageStorage(settings: SupabaseStorageSettings): ImageStorage {
+  const call = createClient(settings);
+  const { url, bucket } = settings;
+  return {
+    async save(data, type) {
+      const key = `${randomUUID()}.${type}`;
+      const res = await call('POST', `/object/${bucket}/${key}`, data, {
+        'content-type': CONTENT_TYPE[type],
+        'cache-control': 'max-age=31536000', // Names are never reused.
+      });
+      if (!res.ok) throw await failure('upload', res);
+      return key;
+    },
+    async exists(key) {
+      if (!STORAGE_KEY.test(key)) return false;
+      const res = await call('HEAD', `/object/${bucket}/${key}`);
+      if (res.ok) return true;
+      // A missing file is reported as 400 or 404, depending on the version.
+      if (res.status === 400 || res.status === 404) return false;
+      throw await failure('lookup', res);
+    },
+    url: (key) => `${url}/storage/v1/object/public/${bucket}/${key}`,
+  };
+}
+
+/** Creates the bucket, or corrects the settings of an existing one. Safe to repeat. */
+export async function prepareImageBucket(settings: SupabaseStorageSettings): Promise<'created' | 'updated'> {
+  const call = createClient(settings);
+  const rules = { public: true, file_size_limit: MAX_BYTES, allowed_mime_types: Object.values(CONTENT_TYPE) };
+  const existing = await call('GET', `/bucket/${settings.bucket}`);
+  if (existing.ok) {
+    const res = await call('PUT', `/bucket/${settings.bucket}`, rules);
+    if (!res.ok) throw await failure('bucket update', res);
+    return 'updated';
+  }
+  if (existing.status !== 400 && existing.status !== 404) throw await failure('bucket lookup', existing);
+  const res = await call('POST', '/bucket', { id: settings.bucket, name: settings.bucket, ...rules });
+  if (!res.ok) throw await failure('bucket creation', res);
+  return 'created';
+}

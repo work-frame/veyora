@@ -1,7 +1,8 @@
 import express, { Router } from 'express';
 import { AppError } from '../../lib/errors.ts';
 import { sendOk } from '../../http/responses.ts';
-import { detectImageType, STORAGE_KEY, type ImageStorage } from './image-storage.ts';
+import { cleanImage } from './clean-image.ts';
+import { STORAGE_KEY, type ImageStorage } from './image-storage.ts';
 
 /** The body is the image itself, not a form. */
 export function createImageUploadRouter(images: ImageStorage): Router {
@@ -10,9 +11,10 @@ export function createImageUploadRouter(images: ImageStorage): Router {
     '/images',
     express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '2mb' }),
     async (req, res) => {
-      const type = Buffer.isBuffer(req.body) ? detectImageType(req.body) : null;
-      if (!type) throw new AppError('VALIDATION_ERROR', 'Upload a JPEG, PNG or WebP image of up to 2 MB.');
-      const storageKey = await images.save(req.body, type);
+      // Another content type leaves the body unread.
+      if (!Buffer.isBuffer(req.body)) throw new AppError('VALIDATION_ERROR', 'Upload a JPEG, PNG or WebP image of up to 2 MB.');
+      const image = await cleanImage(req.body);
+      const storageKey = await images.save(image.data, image.type);
       sendOk(res, { storageKey, url: images.url(storageKey) }, 201);
     },
   );

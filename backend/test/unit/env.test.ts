@@ -38,6 +38,27 @@ test('production requires https and refuses to serve the storefront', () => {
   assert.equal(parseEnv({ ...valid, NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example' }).SERVE_FRONTEND, false);
 });
 
+test('production encrypts the database connection and checks who answers', () => {
+  const production = { ...valid, NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example' };
+  const remote = 'postgresql://veyora_api:hunter2@db.example.supabase.co:5432/postgres';
+  for (const DATABASE_URL of [remote, `${remote}?sslmode=require`, `${remote}?sslmode=disable`]) {
+    assert.throws(() => parseEnv({ ...production, DATABASE_URL }), (err: Error) => /DATABASE_URL: .*verify-full/.test(err.message) && !err.message.includes('hunter2'));
+  }
+  parseEnv({ ...production, DATABASE_URL: `${remote}?sslmode=verify-full&sslrootcert=/etc/ca.crt` });
+});
+
+test('Supabase Storage needs an https address and the secret key, both or neither', () => {
+  const SUPABASE_URL = 'https://abc.supabase.co';
+  const SUPABASE_SECRET_KEY = 'sb_secret_0123456789abcdef';
+  assert.equal(parseEnv({ ...valid, SUPABASE_URL, SUPABASE_SECRET_KEY }).SUPABASE_IMAGE_BUCKET, 'product-images');
+  for (const wrong of [
+    { SUPABASE_URL }, { SUPABASE_SECRET_KEY }, { SUPABASE_URL: `${SUPABASE_URL}/`, SUPABASE_SECRET_KEY }, { SUPABASE_URL: 'http://abc.supabase.co', SUPABASE_SECRET_KEY },
+    { SUPABASE_URL, SUPABASE_SECRET_KEY: 'sb_publishable_0123456789' }, { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_IMAGE_BUCKET: '../other' },
+  ]) {
+    assert.throws(() => parseEnv({ ...valid, ...wrong }), (err: Error) => /SUPABASE_/.test(err.message) && !err.message.includes('0123456789'));
+  }
+});
+
 test('the public origin must be a bare origin', () => {
   for (const PUBLIC_ORIGIN of ['http://localhost:4000/', 'https://shop.example/path', 'shop.example', 'javascript:alert(1)']) {
     assert.throws(() => parseEnv({ ...valid, PUBLIC_ORIGIN }), /PUBLIC_ORIGIN/, PUBLIC_ORIGIN);
