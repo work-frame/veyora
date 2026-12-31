@@ -93,6 +93,7 @@ test('a payment is refused too early, with a wrong amount, without confirmation,
   const { order } = await guestOrder();
   const total = order.totalKobo;
   const refused = async (body: object, status: number, field?: string) => {
+    await h.background.idle();
     const before = await see(order.id);
     const res = await act(order.id, 'payment', body);
     assert.equal(res.status, status, JSON.stringify(res.body));

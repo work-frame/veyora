@@ -569,6 +569,7 @@ test('managing orders never waits for delivery settings, and never locks them (D
     await done(act(order.id, 'delivery-arrangements', REDIRECT()));
   });
   // And a change of terms (D27) leaves managed orders as they are.
+  await h.background.idle();
   const before = await see(order.id);
   const { version } = (await delivery.config()).areas.find((a) => a.id === area.id) ?? {};
   assert.equal((await admin.patch(`/admin/delivery/areas/${area.id}`, { covers: 'Elsewhere', version })).status, 400, 'changesTerms has no default');
@@ -652,6 +653,7 @@ test('nothing about customers reaches the log', async () => {
   let log = '';
   const logger = pino({ level: 'trace' }, new Writable({ write: (chunk, _e, done_) => { log += chunk; done_(); } }));
   const { order, email } = await orderAt('shipped');
+  await h.background.idle();
   const app = createApp({ env: testEnv, logger, db: h.db, mailer: { send: async () => { throw new Error(`550 ${email} rejected`); } }, background: h.background, images: testImages });
   await withServer(app, async (url) => {
     const browser = new Client(url);
