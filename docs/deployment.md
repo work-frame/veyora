@@ -1,6 +1,6 @@
 # Deployment
 
-Nothing is deployed, and no hosting has been chosen. Phase 10 completes this document. Local setup is in `backend/README.md`.
+Nothing is deployed. The database and images will be on Supabase; the host for Express is not chosen. Phase 10 completes this document. Local setup is in `backend/README.md`.
 
 ## Build and start
 
@@ -29,6 +29,24 @@ npm start
 
 The process reads real environment variables (listed in `.env.example`) and does not load `.env`. It stops cleanly on `SIGTERM`, waiting up to 10 seconds for open requests.
 
+**Migration 0012** adds the role the server must use. Existing code keeps working as the owner, except that a production server refuses to start as one.
+
+## Supabase
+
+One project for staging and a separate one for the real shop. Never copy the demonstration database.
+
+1. Create the project. Switch the **Data API off** in its settings, and turn on two-factor sign-in for the account.
+2. Download the database certificate from the project's database settings and place it on the server.
+3. Migrate as the owner. Use the direct connection, or the **session** pooler (port 5432) on a network without IPv6. Not the transaction pooler (port 6543).
+
+   ```sh
+   DATABASE_URL="<owner's address>?sslmode=verify-full&sslrootcert=<certificate>" npm run db:migrate:prod
+   ```
+4. Give the server's role a long random password, with `psql` as the owner. The prompt keeps it out of the history: `ALTER ROLE veyora_api LOGIN;`, then `\password veyora_api`.
+5. Set `DATABASE_URL` for the server with the user `veyora_api` (`veyora_api.<project>` through the pooler), `sslmode=verify-full` and `sslrootcert`.
+6. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, then run `npm run storage:prepare:prod` once.
+7. Run `admin:create:prod` with the **owner's** address: the server's role cannot make administrators.
+
 ## Requirements
 
 - A reverse proxy providing HTTPS, serving the static frontend and forwarding `/api/` and `/media/`. It must allow request bodies of at least 2 MB. Set `TRUST_PROXY_HOPS` to match.
@@ -36,13 +54,12 @@ The process reads real environment variables (listed in `.env.example`) and does
 - Use `/health/live` for restarts and `/health/ready` for routing. Do not restart on readiness failures; that does not fix a database outage.
 - Logs are JSON on standard output.
 - A working SMTP service with TLS. Without it nobody can register or reset a password.
-- `UPLOAD_DIR` on a disk that survives restarts and releases. A host with temporary disks, or more than one server, needs object storage instead: write a second `ImageStorage`. Use a directory only for this: the default, `uploads` inside `backend/`, would be lost when a release replaces the folder.
+- Only without Supabase Storage: `UPLOAD_DIR` on a disk that survives restarts and releases. A host with temporary disks, or more than one server, needs Supabase Storage instead. Use a directory only for this: the default, `uploads` inside `backend/`, would be lost when a release replaces the folder.
 - `PUBLIC_ORIGIN` set to the exact https address customers use.
 
 ## Before launch
 
-- Remove metadata from uploaded photos, and add the clean-up command (designs in `backend-architecture.md`, under Images).
-- Run migrations with one database role and the API with another that does not own the tables. An owner can switch off the triggers that protect stock history.
+- Add the clean-up command for unused images (design in `backend-architecture.md`, under Images).
 
 ## First admin
 

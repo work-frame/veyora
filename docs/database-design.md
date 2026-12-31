@@ -66,7 +66,7 @@ Stock is three quantities: on hand (physical), reserved, and available. Migratio
 
 Every stock change goes through one function: it locks the variant, updates the quantity and writes the movement in the same transaction. Triggers refuse UPDATE, DELETE and TRUNCATE on movements, and a CHECK ensures `qty_after = qty_before + delta`. Kinds are `initial`, `addition`, `reduction` and `correction`.
 
-The database refuses a quantity that differs from the total of its movements. One limit: the role that owns the tables can disable triggers. Phase 10 therefore runs the API with a role that does not own them.
+The database refuses a quantity that differs from the total of its movements. One limit: the role that owns the tables can disable triggers. The server therefore uses a role that does not own them (0012).
 
 ### Archiving and deletion
 
@@ -139,6 +139,10 @@ The first four delivery tables also have `version`, which the database raises wi
 `inventory_movements` gains `reserved_delta`, `reserved_before`, `reserved_after`, `reservation_id` and the kinds `order_reserved`, `order_released` and `sale`. Existing columns keep meaning on hand, and existing rows are not rewritten. A CHECK for each kind replaces `delta <> 0`, and the administrator becomes optional for the first two new kinds only. Partial unique indexes allow each reservation one opening movement and one closing movement (`order_released` or `sale`), so stock cannot be returned twice.
 
 Two checks run when each transaction is saved, and refuse all of it if they fail. One compares a variant's `on_hand_qty` and `reserved_qty` with the totals of its history, so neither can change without the other. The other checks that order, payment, reservations and stock history agree. The states and allowed combinations are in `checkout-design.md`, section 9.
+
+## Access rights (0012)
+
+`0012_restricted_api_role` creates the role `veyora_api`, gives it only the rights the server uses, and turns on Row Level Security for every table. What it protects is in `security.md`, under Database access. **A migration that adds a table must also grant rights on it, turn on Row Level Security and add the policy;** a test fails otherwise. It can be undone at any time; the role itself stays.
 
 ## Payments (outline, Phase 6)
 

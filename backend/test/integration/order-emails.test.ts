@@ -17,7 +17,7 @@ import { expireOverdueOrders } from '../../src/modules/orders/orders.service.ts'
 import { silentLogger, testEnv } from '../helpers.ts';
 import { setUpShop, TEST_METHODS } from './checkout-fixtures.ts';
 import { startFakeSmtp } from './fake-smtp.ts';
-import { createHarness } from './harness.ts';
+import { asApiRole, createHarness } from './harness.ts';
 import { apply, makeOverdue, newOrder } from './order-fixtures.ts';
 
 const h = await createHarness('order_emails', { paymentMethods: TEST_METHODS });
@@ -323,7 +323,7 @@ function startServer(smtpUrl: string): { process: ChildProcess; output: () => st
   const child = spawn(process.execPath, [fileURLToPath(new URL('../../src/server.ts', import.meta.url))], {
     env: {
       PATH: process.env.PATH, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(20_000 + Math.floor(Math.random() * 20_000)), LOG_LEVEL: 'info', TRUST_PROXY_HOPS: '0',
-      DATABASE_URL: h.databaseUrl, DATABASE_POOL_MAX: '4', PUBLIC_ORIGIN: testEnv.PUBLIC_ORIGIN, SMTP_URL: smtpUrl, MAIL_FROM: 'Veyora <no-reply@example.test>', UPLOAD_DIR: testEnv.UPLOAD_DIR,
+      DATABASE_URL: asApiRole(h.databaseUrl), DATABASE_POOL_MAX: '4', PUBLIC_ORIGIN: testEnv.PUBLIC_ORIGIN, SMTP_URL: smtpUrl, MAIL_FROM: 'Veyora <no-reply@example.test>', UPLOAD_DIR: testEnv.UPLOAD_DIR,
     },
   });
   let output = '';

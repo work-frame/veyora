@@ -35,6 +35,13 @@ export async function createTestDatabase(name: string): Promise<string> {
   return url.href;
 }
 
+/** The same database as the server uses it in production: with the restricted role of migration 0012. */
+export function asApiRole(databaseUrl: string): string {
+  const url = new URL(databaseUrl);
+  url.searchParams.set('options', '-c role=veyora_api');
+  return url.href;
+}
+
 export interface Reply {
   status: number;
   headers: Headers;
@@ -103,6 +110,7 @@ export class Client {
 
 export interface Harness {
   baseUrl: string;
+  /** The owner of the tables, for preparing and inspecting data. The server itself uses the restricted role. */
   db: Database;
   databaseUrl: string;
   background: Background;
@@ -121,10 +129,11 @@ export async function createHarness(name: string, { paymentMethods }: { paymentM
   const databaseUrl = await createTestDatabase(name);
   await migrateTest(databaseUrl);
   const db = createDatabase({ DATABASE_URL: databaseUrl, DATABASE_POOL_MAX: 10 }, silentLogger);
+  const apiDb = createDatabase({ DATABASE_URL: asApiRole(databaseUrl), DATABASE_POOL_MAX: 10 }, silentLogger);
   const background = new Background(silentLogger);
   const outbox: MailMessage[] = [];
   const mailer = { send: async (message: MailMessage) => void outbox.push(message) };
-  const server = createApp({ env: testEnv, logger: silentLogger, db, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
+  const server = createApp({ env: testEnv, logger: silentLogger, db: apiDb, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const passwordHash = await hashPassword(PASSWORD);
@@ -162,6 +171,7 @@ export async function createHarness(name: string, { paymentMethods }: { paymentM
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
       await background.idle();
+      await apiDb.destroy();
       await db.destroy();
     },
   };
