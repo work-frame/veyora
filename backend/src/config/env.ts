@@ -3,8 +3,8 @@ import { MAX_FEE_KOBO } from '../modules/delivery/delivery.schemas.ts';
 
 const postgresUrl = z.string().regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgresql:// URL');
 
-function isThisComputer(address: string): boolean {
-  return URL.canParse(address) && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname);
+export function isThisComputer(address: string): boolean {
+  return URL.canParse(address) && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname) && !new URL(address).searchParams.has('host');
 }
 
 const envSchema = z
@@ -48,13 +48,13 @@ const envSchema = z
     if ((env.SUPABASE_URL === undefined) !== (env.SUPABASE_SECRET_KEY === undefined)) {
       ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'and SUPABASE_SECRET_KEY must be set together' });
     }
+    // Anything less would accept a server that only pretends to be the database.
+    if (!isThisComputer(env.DATABASE_URL) && new URL(env.DATABASE_URL).searchParams.get('sslmode') !== 'verify-full') {
+      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'must use sslmode=verify-full for a database on another computer' });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (!env.PUBLIC_ORIGIN.startsWith('https://')) {
       ctx.addIssue({ code: 'custom', path: ['PUBLIC_ORIGIN'], message: 'must use https in production' });
-    }
-    // Anything less would accept a server that only pretends to be the database.
-    if (!isThisComputer(env.DATABASE_URL) && new URL(env.DATABASE_URL).searchParams.get('sslmode') !== 'verify-full') {
-      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'must end with ?sslmode=verify-full in production' });
     }
     if (env.SERVE_FRONTEND) {
       ctx.addIssue({ code: 'custom', path: ['SERVE_FRONTEND'], message: 'is for development only' });

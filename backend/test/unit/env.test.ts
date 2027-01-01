@@ -73,3 +73,9 @@ test('the delivery fee limit is optional, and never read as zero', () => {
     assert.throws(() => parseEnv({ ...valid, DELIVERY_MAX_FEE_KOBO }), /DELIVERY_MAX_FEE_KOBO/, DELIVERY_MAX_FEE_KOBO);
   }
 });
+
+test('a database on another computer needs verify-full in every mode', () => {
+  const remote = 'postgresql://veyora_api:hunter2@db.example.supabase.co:5432/postgres';
+  assert.throws(() => parseEnv({ ...valid, DATABASE_URL: remote }), (err: Error) => /verify-full/.test(err.message) && !err.message.includes('hunter2'));
+  parseEnv({ ...valid, DATABASE_URL: `${remote}?sslmode=verify-full` });
+});

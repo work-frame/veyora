@@ -23,6 +23,7 @@ services:
     env_file: [{ path: api.env, format: raw }] # Raw: a $ in a password stays as it is.
     environment:
       TRUST_PROXY_HOPS: "1" # Caddy, which names exactly one visitor address.
+      NODE_ENV: production
     volumes:
       - ./database-ca.crt:/etc/veyora/database-ca.crt:ro
     networks: [app]
