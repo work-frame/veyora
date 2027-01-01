@@ -69,7 +69,9 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Demonstration:** prepared on 2026-12-31 on the local development database, see [`docs/demo.md`](docs/demo.md). A verified backup was made before and after. The complete customer, guest and administrator walk passed there in Firefox. The production build refuses to start on this database.
 
-**Exact next action:** see the delivery plan above. Migration 0012 is not applied to the local development database, which still holds the demonstration.
+**Exact next action:** see the delivery plan above. Migrations 0012 and 0013 were applied on 2027-01-01, with the owner's approval, to the local development database only (`veyora` at `127.0.0.1:5433`), which still holds the demonstration. No staging or production database exists, so they are applied nowhere else.
+
+How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.dump`, with checksum) was restored into a separate local database, where the schema and all 26 tables were identical to the original. Then 0012 and 0013 were applied and checked one at a time. Users, products, categories, stock and orders were unchanged. Afterwards admin login, the product and category forms, the order list and storefront browsing worked on the demonstration database; saving edits, and refusing outdated ones, was checked on an identical temporary copy.
 
 | Phase 5 checkpoint | Status |
 | --- | --- |
@@ -165,7 +167,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 - `0001_baseline`: `citext` extension and `set_updated_at()` function.
 - `0002_auth`: `users`, `pending_registrations`, `sessions`, `password_reset_tokens`, `rate_limits`. The last and `pending_registrations` were added to the original design.
-- `0003_catalog`: `categories`, `products`, `product_images`, `product_variants`, `inventory_movements`, and the `reject_change()` trigger function. Applied to the local development database, which has no products yet.
+- `0003_catalog`: `categories`, `products`, `product_images`, `product_variants`, `inventory_movements`, and the `reject_change()` trigger function. Applied to the local development database.
 - `0004_protect_stock_history`: a trigger that stops `TRUNCATE` from erasing stock history. Applied to the local development database.
 - `0005_cart`: `carts`, `cart_items`, `cart_add_requests`. Applied to the local development database.
 - `0006_stock_reservations`: three stock quantities, `orders`, `order_items`, `stock_reservations`. Applied to the local development database.
@@ -173,13 +175,15 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 - `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
-- `0013_catalogue_versions`: **not applied anywhere yet.** `version` on products and categories, against overwriting another administrator's edit.
-- `0012_restricted_api_role`: **not applied anywhere yet.** The role `veyora_api` for the server, and Row Level Security on every table.
+- `0013_catalogue_versions`: applied to the local development database on 2027-01-01, and nowhere else. `version` on products and categories, against overwriting another administrator's edit.
+- `0012_restricted_api_role`: applied to the local development database on 2027-01-01, and nowhere else. The role `veyora_api` for the server, and Row Level Security on every table.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
 
 ### Tests
 
-Latest full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 16 of 16, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
+Latest run, 2027-01-01, after migrations 0012 and 0013 were applied to the local development database: integration 294 of 294 (PostgreSQL 17, temporary databases), backend unit 25 of 25.
+
+Earlier full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 16 of 16, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 
 | Phase | Integration tests | Protections broken on purpose, all caught | Also checked |
 | --- | --- | --- | --- |
@@ -217,7 +221,7 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
 - **Before launch:** the site has no contact details yet; `deploy/check-launch.mjs` fails until they are in `js/config.js`.
 - Safari was not tested.
-- **Fixed on 2026-12-31:** three integration tests, one in `pay-on-delivery.test.ts` and two in `admin-orders.test.ts`, did not wait for the background email, so "a payment is refused too early…" failed in 19 of 20 runs on an idle computer. The shop was not at fault. Each now waits with `await h.background.idle()`; afterwards all 294 integration tests passed in three complete runs. Committed locally as `9879969`, not pushed.
+- **Fixed on 2026-12-31:** three integration tests, one in `pay-on-delivery.test.ts` and two in `admin-orders.test.ts`, did not wait for the background email, so "a payment is refused too early…" failed in 19 of 20 runs on an idle computer. The shop was not at fault. Each now waits with `await h.background.idle()`; afterwards all 294 integration tests passed in three complete runs. Committed as `9879969`.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.
@@ -233,7 +237,7 @@ Both need their own design and approval. See `docs/delivery-design.md`, section 
 
 ### Unfinished operations
 
-The remote has everything up to 2026-12-27. Later work is committed locally and not pushed: pushing needs the owner's approval. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. The development database has a demonstration admin, a demonstration customer, 13 sample products and 3 test orders.
+On 2027-01-01, with the owner's approval, `main` was pushed to `work-frame/veyora` up to `55c7cdc`. Every later push needs the owner's approval too. Nothing is deployed, and no staging, production, Cloudflare or DNS setting has been changed. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. The development database has a demonstration admin, a demonstration customer, 13 sample products and 3 test orders.
 
 ### Documentation
 

@@ -37,7 +37,7 @@ On the owner's computer, the logins are in `~/veyora-backups/veyora-demo-logins.
 - Opening an emailed order link ends access in the browser that placed the order. That is intended.
 - The mail catcher forgets its messages when it stops. A guest can ask for a new link on the *Order History* page.
 - The contact page has no form, there is no customers page, and Safari has not been tested.
-- The demonstration database stops at migration 0011. It works with the current code, but two administrators editing the same product are not warned. 0012 and 0013 were rehearsed on a copy of it on 2027-01-01 without loss; applying them needs the owner's approval.
+- The demonstration database is local only: `veyora` at `127.0.0.1:5433`, with migrations 0001 to 0013 since 2027-01-01. It is neither staging nor the real shop; neither of those exists yet.
 
 ## Going back to the prepared state
 
@@ -47,6 +47,13 @@ On the owner's computer, the logins are in `~/veyora-backups/veyora-demo-logins.
 cd ~/veyora-backups && sha256sum -c veyora-dev-demo-ready-<time>.dump.sha256
 docker exec veyora-postgres-1 psql -U veyora -d postgres -c 'DROP DATABASE veyora' -c 'CREATE DATABASE veyora'
 docker exec -i veyora-postgres-1 pg_restore -U veyora -d veyora --no-owner --exit-on-error < veyora-dev-demo-ready-<time>.dump
+```
+
+**Then apply the missing migrations, before starting the shop.** That backup ends at migration 0011, and the current application needs all 13. In `backend/` of the repository:
+
+```sh
+npm run db:migrate   # applies 0012 and 0013
+npm run dev
 ```
 
 `veyora-dev-before-demo-*.dump` is the database before any demonstration data. The real server (`npm start`) refuses a database that ever held test orders, so the real shop must start with a new one.
