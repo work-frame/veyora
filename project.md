@@ -175,9 +175,9 @@ How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.
 - `0008_addresses`: `addresses`. Applied to the local development database on 2026-12-27, after 0007: the migration tool refuses the other order, and a test proves it.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
-- `0013_catalogue_versions`: applied to the local development database on 2027-01-01, and nowhere else. `version` on products and categories, against overwriting another administrator's edit.
-- `0012_restricted_api_role`: applied to the local development database on 2027-01-01, and nowhere else. The role `veyora_api` for the server, and Row Level Security on every table.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
+- `0012_restricted_api_role`: applied to the local development database on 2027-01-01, and nowhere else. The role `veyora_api` for the server, and Row Level Security on every table.
+- `0013_catalogue_versions`: applied to the local development database on 2027-01-01, and nowhere else. `version` on products and categories, against overwriting another administrator's edit.
 
 ### Tests
 

@@ -596,7 +596,7 @@ Determined people can still hold stock by using many addresses. Short payment de
 
 ## 18. What Phase 5 builds
 
-All of it is built, except the email to the shop (D13). The migrations became 0006 to 0011, which are applied to the local development database.
+All of it is built, except the email to the shop (D13). The migrations became 0006 to 0011, which are applied to the local development database. The later 0012 and 0013 are not part of Phase 5; they are applied there too, since 2027-01-01.
 
 **Migrations,** split by checkpoint with the owner's approval. `0006_stock_reservations` holds the stock changes in section 8, `stock_reservations`, and the parts of `orders` and `order_items` that reservations need. Later ones add the rest: `addresses`, `delivery_states`, `delivery_methods`, `delivery_rates`, `delivery_changes`, the remaining columns of `orders` and `order_items`, `order_events`, `order_access`, `order_emails`. Payment and review tables wait for Phase 6.
 
