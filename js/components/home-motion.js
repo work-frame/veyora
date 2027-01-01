@@ -28,13 +28,15 @@ function createDots(labels, onPick) {
 
 /**
  * Shows one slide at a time. With `interval` it also advances by itself, until the visitor
- * pauses it or chooses a slide.
+ * pauses it or chooses a slide. `name` says what the pause button belongs to.
+ * It waits while a mouse is over one of `hoverAreas`, or the keyboard is inside `root`.
  */
-export function createCarousel(slides, { labels, onChange = () => {}, interval = 0, root = null }) {
+export function createCarousel(slides, { labels, name = 'slides', onChange = () => {}, onPlayingChange = () => {}, interval = 0, root = null, hoverAreas = root ? [root] : [] }) {
   let index = 0;
   let timer = null;
-  let isHeld = false;
-  const dots = createDots(labels, (i) => { pause(); show(i); });
+  const held = { byMouse: false, byKeyboard: false };
+  const choose = (i) => { pause(); show(i); };
+  const dots = createDots(labels, choose);
 
   function show(next) {
     index = (next + slides.length) % slides.length;
@@ -45,27 +47,45 @@ export function createCarousel(slides, { labels, onChange = () => {}, interval =
     dots.mark(index);
     onChange(index);
   }
-  const pauseButton = el('button', { type: 'button', className: 'lp-picks__pause', onClick: () => (timer ? pause() : play()) }, 'Pause');
+  const pauseButton = el('button', {
+    type: 'button',
+    className: 'lp-pause',
+    onClick: () => {
+      if (timer) { pause(); return; }
+      // Whoever presses Play wants it to move, although the button is now under the mouse or focused.
+      held.byMouse = false;
+      held.byKeyboard = false;
+      play();
+    },
+  });
+  function setPlaying(isPlaying) {
+    const label = isPlaying ? 'Pause' : 'Play';
+    pauseButton.textContent = label;
+    pauseButton.setAttribute('aria-label', `${label} ${name}`);
+    onPlayingChange(isPlaying);
+  }
   function pause() {
     clearInterval(timer);
     timer = null;
-    pauseButton.textContent = 'Play';
+    setPlaying(false);
   }
   function play() {
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden && !isHeld) show(index + 1); }, interval);
-    pauseButton.textContent = 'Pause';
+    timer = setInterval(() => { if (!document.hidden && !held.byMouse && !held.byKeyboard) show(index + 1); }, interval);
+    setPlaying(true);
   }
-  if (root) {
-    // Nobody should lose what they are pointing at or have focused.
-    root.addEventListener('pointerenter', () => { isHeld = true; });
-    root.addEventListener('pointerleave', () => { isHeld = false; });
-    root.addEventListener('focusin', () => { isHeld = true; });
-    root.addEventListener('focusout', () => { isHeld = false; });
-  }
+
+  // A finger does not hover, and a tapped button keeps the focus: neither may hold it for good.
+  hoverAreas.forEach((area) => {
+    area.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') held.byMouse = true; });
+    area.addEventListener('pointerleave', () => { held.byMouse = false; });
+  });
+  root?.addEventListener('focusin', (event) => { held.byKeyboard = event.target.matches(':focus-visible'); });
+  root?.addEventListener('focusout', () => { held.byKeyboard = false; });
+
   show(0);
-  if (interval && slides.length > 1) { if (prefersLessMotion()) pause(); else play(); }
-  return { dots: dots.buttons, pauseButton, previous: () => show(index - 1), next: () => show(index + 1) };
+  if (interval && slides.length > 1 && !prefersLessMotion()) play(); else pause();
+  return { dots: dots.buttons, pauseButton, previous: () => choose(index - 1), next: () => choose(index + 1) };
 }
 
 const GHOST_WORDS = [
@@ -77,9 +97,17 @@ const GHOST_WORDS = [
 export function initPromises(section) {
   const ghost = section.querySelector('.lp-ghost');
   const words = [...ghost.querySelectorAll('.lp-word > span')];
+  const card = section.querySelector('.lp-promise__card');
   let isFirst = true;
   const carousel = createCarousel([...section.querySelectorAll('[data-slide]')], {
     labels: ['prices', 'delivery fees', 'payment'],
+    name: 'promises',
+    interval: 4500,
+    root: section,
+    // Not the whole section: a mouse that merely rests on the page would always be over it.
+    hoverAreas: [card, section.querySelector('.lp-controls')],
+    // A screen reader should not be interrupted by what moves by itself.
+    onPlayingChange: (isPlaying) => card.setAttribute('aria-live', isPlaying ? 'off' : 'polite'),
     onChange: (i) => {
       if (isFirst) { isFirst = false; return; }
       words.forEach((word, n) => { word.textContent = GHOST_WORDS[i][n]; });
@@ -89,6 +117,7 @@ export function initPromises(section) {
     },
   });
   replaceContent(section.querySelector('[data-dots]'), ...carousel.dots);
+  replaceContent(section.querySelector('[data-pause]'), carousel.pauseButton);
   section.querySelector('[data-prev]').addEventListener('click', carousel.previous);
   section.querySelector('[data-next]').addEventListener('click', carousel.next);
 }

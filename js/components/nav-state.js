@@ -18,3 +18,17 @@ export function resolveNavState(activePage, query = '') {
   if (params.get('sort') === 'newest' && !params.get('q')) return { item: 'new', category: '' };
   return { item: 'shop', category: '' };
 }
+
+/**
+ * The account part of the mobile menu. Nobody counts as an administrator until the server has
+ * said so. This only decides what is shown: the server checks every admin request itself.
+ */
+export function getAccountLinks(currentUser) {
+  return [
+    ...(currentUser
+      ? [{ href: 'account.html', label: 'My Account' }, { href: 'orders.html', label: 'Order History' }]
+      : [{ href: 'login.html', label: 'Sign In' }, { href: 'register.html', label: 'Create Account' }]),
+    { href: 'cart.html', label: 'Shopping Cart' },
+    ...(currentUser?.role === 'admin' ? [{ href: 'admin/index.html', label: 'Admin Dashboard' }] : []),
+  ];
+}

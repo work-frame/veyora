@@ -105,7 +105,7 @@ function renderPicks(products) {
       )
     )
   );
-  const carousel = createCarousel(slides, { labels: picks.map((product) => product.name), interval: 4500, root: mount });
+  const carousel = createCarousel(slides, { labels: picks.map((product) => product.name), name: 'featured products', interval: 4500, root: mount });
   replaceContent(
     mount,
     el('div', { className: 'lp-picks__stack' }, slides),

@@ -14,7 +14,7 @@ import { openDrawer } from './drawer.js';
 import { createEmptyState, createErrorState } from './states.js';
 import { showToast } from './toast.js';
 import { initMotion } from './motion.js';
-import { resolveNavState } from './nav-state.js';
+import { getAccountLinks, resolveNavState } from './nav-state.js';
 
 /** In this order. Categories come after Shop, and are loaded. */
 const NAV_LINKS = [
@@ -450,11 +450,7 @@ export async function initHeader({ activePage = '' } = {}) {
         categories.length > 0 ? el('div', { className: 'drawer-nav__section-title' }, 'Categories') : null,
         categories.map((cat) => link(`shop.html?category=${encodeURIComponent(cat.slug)}`, cat.name, navState.category === cat.slug, icon('chevronRight', { size: 15 }))),
         el('div', { className: 'drawer-nav__section-title' }, 'Account'),
-        currentUser
-          ? [link('account.html', 'My Account', isHere('account.html')), link('orders.html', 'Order History', isHere('orders.html'))]
-          : [link('login.html', 'Sign In', isHere('login.html')), link('register.html', 'Create Account', isHere('register.html'))],
-        link('cart.html', 'Shopping Cart', isHere('cart.html')),
-        link('admin/index.html', 'Admin Dashboard')
+        getAccountLinks(currentUser).map(({ href, label }) => link(href, label, isHere(href)))
       ),
     });
   };
