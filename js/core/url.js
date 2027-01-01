@@ -42,6 +42,17 @@ export function sanitizeRedirect(target, fallback = './index.html') {
   return trimmed;
 }
 
+/**
+ * Where someone goes after signing in: to the page they came for, or else to their own start page.
+ * This only chooses a page. The server checks every administration request itself.
+ */
+export function getSignInDestination(user, next) {
+  const home = user?.role === 'admin' ? './admin/index.html' : './account.html';
+  const target = sanitizeRedirect(next, home);
+  // Back to this page would never end for someone who is signed in.
+  return new URL(target, window.location.href).pathname === window.location.pathname ? home : target;
+}
+
 /** A suggestion for the address of a product or category. The API decides. */
 export function slugify(text) {
   return String(text || '')

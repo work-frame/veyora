@@ -8,9 +8,18 @@ import { openModal } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 import { authService } from '../services/auth.service.js';
 import { el, replaceContent } from '../core/dom.js';
-import { getQueryParam, sanitizeRedirect } from '../core/url.js';
+import { getQueryParam, getSignInDestination } from '../core/url.js';
+
+/** Replaces this page, so that "back" does not return to it and forward again. */
+const leave = (user) => window.location.replace(getSignInDestination(user, getQueryParam('next', '')));
+
+async function leaveIfSignedIn() {
+  const res = await authService.getCurrentUser();
+  if (res.ok && res.data) leave(res.data);
+}
 
 async function boot() {
+  leaveIfSignedIn(); // Not awaited: the form must not wait for it.
   await Promise.all([initHeader({ activePage: 'login' }), initFooter()]);
 
   const pwInput = document.getElementById('login-password');
@@ -101,8 +110,7 @@ async function boot() {
 
     alertEl.hidden = true;
     showToast(`Signed in as ${res.data.fullName}.`, 'success');
-    const next = sanitizeRedirect(getQueryParam('next', ''), './account.html');
-    window.location.href = next;
+    leave(res.data);
   });
 }
 

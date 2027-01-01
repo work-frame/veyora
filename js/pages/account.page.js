@@ -15,10 +15,12 @@ import { orderService } from '../services/order.service.js';
 import { createStatusBadge, createTestBadge } from '../components/order-parts.js';
 import { el, replaceContent, formatNaira, formatDate } from '../core/dom.js';
 
-function buildAccountNav(active, onSignOut) {
+function buildAccountNav(active, onSignOut, user) {
   return el(
     'nav',
     { className: 'account-nav', 'aria-label': 'Account navigation' },
+    // First, because on a phone the end of this row is out of sight.
+    user.role === 'admin' ? el('a', { href: './admin/index.html', className: 'account-nav__link' }, icon('grid', { size: 17 }), el('span', {}, 'Admin Dashboard')) : null,
     el('a', { href: './account.html', className: 'account-nav__link', 'aria-current': active === 'account' ? 'page' : null }, icon('user', { size: 17 }), el('span', {}, 'Profile & Addresses')),
     el('a', { href: './orders.html', className: 'account-nav__link', 'aria-current': active === 'orders' ? 'page' : null }, icon('clipboard', { size: 17 }), el('span', {}, 'Order History')),
     el('a', { href: './cart.html', className: 'account-nav__link' }, icon('cart', { size: 17 }), el('span', {}, 'Shopping Cart')),
@@ -291,7 +293,7 @@ async function renderAccount() {
     el(
       'div',
       { className: 'account-layout' },
-      buildAccountNav('account', onSignOut),
+      buildAccountNav('account', onSignOut, user),
       el('div', { className: 'stack', style: { '--stack-gap': '1.5rem', minWidth: '0' } }, profileForm, addressesSection, recentOrdersSection)
     )
   );

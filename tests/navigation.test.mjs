@@ -45,3 +45,10 @@ test('the header starts signed out, ignores a failed session lookup, and nothing
     assert.doesNotMatch(await readFile(new URL(file, folder), 'utf8'), /admin\/index|Admin Dashboard/, file);
   }
 });
+
+test('My Account links to the administration only for an administrator', async () => {
+  const page = await readFile(new URL('../js/pages/account.page.js', import.meta.url), 'utf8');
+  const lines = page.split('\n').filter((line) => line.includes('admin/'));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^ +user\.role === 'admin' \? el\('a', \{ href: '\.\/admin\/index\.html'.* : null,$/);
+});
