@@ -3,7 +3,7 @@
 **Frontend Owner:** Codex (handoff from Antigravity)  
 **Backend Owner:** Claude Code (Node.js, Express, PostgreSQL; replaces the earlier Supabase plan)  
 **Design Spec:** [`docs/frontend-design.md`](docs/frontend-design.md)  
-**Last Updated:** 2026-12-31
+**Last Updated:** 2027-01-01
 
 ---
 
@@ -16,6 +16,8 @@
 | 31 December | Restricted database role and Row Level Security; Supabase image storage; removal of photo metadata; rehearsal on a local Supabase | Supabase staging project; answers on payment, delivery and hosting |
 | 1 January | Staging database and images; deployment files and content security policy; upload clean-up; contact details; warnings when two administrators edit the same product; payment method, if approved | Email service, domain, real contact details, delivery areas and fees |
 | 2 January | Full QA on staging in Firefox and Chrome, phone and desktop; restore rehearsal; final documents; deployment after approval | Final approval to push and deploy; real products and photos |
+
+**1 January:** the whole shop was rehearsed again on the compiled server with a new database; see [`docs/handover.md`](docs/handover.md) for results and what the owner must supply. Supabase staging, email, server and domain still do not exist.
 
 **1. Implemented and tested** (evening of 31 December)
 
@@ -235,7 +237,7 @@ The remote has everything up to 2026-12-27. Later work is committed locally and 
 
 ### Documentation
 
-[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Origin security](docs/origin-security.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md)
+[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Origin security](docs/origin-security.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md) · [Handover](docs/handover.md)
 
 ---
 

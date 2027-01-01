@@ -10,7 +10,7 @@
 | Admin: customers | **No API.** The mock page was removed from the site; it is in the Git history. |
 | Payments, sales figures | Not built (Phase 6) |
 
-Only Firefox was tested; Chrome and Safari were not. Orders are paid on delivery; a development server can offer test orders instead (`backend/README.md`).
+Firefox and Chrome were tested; Safari was not. Orders are paid on delivery; a development server can offer test orders instead (`backend/README.md`).
 
 The site must be opened through the backend (`npm run dev`, then http://localhost:4000). Browsing can be previewed without one by setting `authSource` and `shopSource` to `'mock'` in `js/config.js`. Checkout, orders, addresses and the admin pages have no mock. `js/mock/products.mock.js` and `categories.mock.js` are also the sample catalogue of `npm run db:seed`.
 
@@ -71,6 +71,6 @@ Pages must not add VAT; for the wording, see Delivery below.
 - **Outdated pages.** Orders and delivery send the `version` on the screen. After a 409 on `version`, nothing is saved, and the page shows the current values with an explanation. Stock sends `expectedQty`; after a conflict the dialog shows the current numbers and keeps what was typed.
 - **Ended sessions** show a banner with a link to sign in in another tab. The page is not left, so a half-filled form is kept.
 - **Orders:** only `nextStatuses` are offered. The payment status is shown and never sent.
-- **Products:** options are applied to a table with one row for each combination. A version that is taken out is listed, and its stock mentioned, before saving. An existing product is saved in two requests, details first; if the second fails, the page says so. **Products and categories have no `version`: if two administrators edit the same one at once, the last save overwrites the other without a warning.** Only stock is safe, because it is changed separately.
+- **Products:** options are applied to a table with one row for each combination. A version that is taken out is listed, and its stock mentioned, before saving. An existing product is saved in two requests, details first; if the second fails, the page says so. Products and categories send the `version` on the screen too (migration 0013): the second of two administrators is refused and told to reload.
 - **Delivery** follows `delivery-design.md`, section 12.
 - The overview is made from the lists of the other pages. It shows no sales, because there are no payments.

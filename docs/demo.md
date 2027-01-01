@@ -36,7 +36,8 @@ On the owner's computer, the logins are in `~/veyora-backups/veyora-demo-logins.
 - A guest email can have 3 waiting orders, and one customer can place 5 an hour. Use another address such as `guest3@veyora.example` if a limit is reached.
 - Opening an emailed order link ends access in the browser that placed the order. That is intended.
 - The mail catcher forgets its messages when it stops. A guest can ask for a new link on the *Order History* page.
-- The contact page has no form, there is no customers page, and only Firefox has been tested.
+- The contact page has no form, there is no customers page, and Safari has not been tested.
+- The demonstration database stops at migration 0011. It works with the current code, but two administrators editing the same product are not warned. 0012 and 0013 were rehearsed on a copy of it on 2027-01-01 without loss; applying them needs the owner's approval.
 
 ## Going back to the prepared state
 

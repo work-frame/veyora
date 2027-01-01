@@ -84,7 +84,7 @@ export async function initFooter() {
         'div',
         { className: 'site-footer__bottom' },
         el('span', {}, `© ${new Date().getFullYear()} ${CONFIG.appName}. All rights reserved.`),
-        el('span', {}, 'Prices in Nigerian Naira (₦), VAT included')
+        el('span', {}, 'Product prices in Nigerian Naira (₦) include VAT')
       )
     )
   );
