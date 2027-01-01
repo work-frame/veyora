@@ -21,6 +21,8 @@ dist/
 
 # Server secrets
 deploy/api.env
+deploy/tunnel.env
+deploy/releases.log
 deploy/staging.env
 deploy/.env
 deploy/database-ca.crt

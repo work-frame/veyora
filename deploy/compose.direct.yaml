@@ -1,0 +1,13 @@
+# Without Cloudflare's proxy: docker compose -f compose.yaml -f compose.direct.yaml ...
+# Opens ports 80 and 443. Caddy gets its own certificate and believes no visitor header.
+services:
+  web:
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.direct", "--adapter", "caddyfile"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - certificates:/data
+  connector:
+    profiles: [tunnel] # Not started.
+
+volumes:
+  certificates:

@@ -1,0 +1,25 @@
+# Behind Cloudflare Tunnel. Read docs/origin-security.md before changing what is trusted.
+{
+	auto_https off
+	admin off
+	servers {
+		# The connector's own address and nothing else: not Cloudflare's ranges, not our network.
+		trusted_proxies static {$CONNECTOR_ADDRESS}/32
+		client_ip_headers CF-Connecting-IP
+		# If the header ever holds a list, take the last address, which the nearest proxy added.
+		trusted_proxies_strict
+	}
+}
+
+import /etc/caddy/Caddyfile
+import health
+
+# HTTP, because it never leaves this server. Visitors use HTTPS up to Cloudflare, and the tunnel is encrypted.
+http://{$SITE_ADDRESS}:8080 {
+	import shop
+}
+
+# Any other host name.
+http://:8080 {
+	respond 421
+}

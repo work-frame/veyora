@@ -32,12 +32,12 @@
 
 | Part | What is missing |
 | --- | --- |
-| Containers, HTTPS proxy, Content Security Policy (`deploy/`) | Ran together on this computer. Not on a server, nor with a real domain and certificate. |
+| Hosting (`deploy/`): containers, Cloudflare Tunnel, visitor addresses, caching headers, versions and going back | Rehearsed on this computer with a stand-in for the tunnel: forged addresses had no effect, and going back to an earlier version worked. **No real tunnel, zone, server or domain yet.** What only staging can show is listed in `docs/origin-security.md`. |
 | Emails | Every message read in a local mail catcher. Not through a real provider. |
 | Supabase | Hosted project, session pooler, its certificate and speed are untested |
 | Safari and real phones | Not tested |
 
-**3. Waiting for the owner's accounts:** Supabase staging project (steps in `docs/deployment.md`), server, domain, email service.
+**3. Waiting for the owner's accounts:** Supabase staging project (steps in `docs/deployment.md`), server, domain in Cloudflare with a tunnel, email service.
 
 **4. Waiting for a business decision:** refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
 
@@ -116,6 +116,8 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 ### Decisions made
 
+- Hosting (owner, 2026-12-31): one Node.js server for the storefront and Express, Cloudflare in front, Supabase for the database and images. Nothing moves to Cloudflare Workers.
+- Origin (engineering, under that approval): Cloudflare Tunnel instead of open ports. Reasons in `docs/origin-security.md`.
 - D6, in part (owner, 2026-12-31): pay on delivery for the launch. Paystack follows later.
 - Deadline (client, 2026-12-31): 2 January 2027.
 - D17 (owner, 2026-12-31): an admin page for delivery, in the existing style.
@@ -213,6 +215,7 @@ Six defects were found and fixed, each with a test that fails on the old code:
 - **Before launch:** delivery areas and a returns policy are not decided (D5b, D24). The storefront no longer promises "Nationwide delivery" or "Easy returns", and must not until they are.
 - **Before launch:** the site has no contact details yet; `deploy/check-launch.mjs` fails until they are in `js/config.js`.
 - Safari was not tested.
+- **Fixed on 2026-12-31:** three integration tests, one in `pay-on-delivery.test.ts` and two in `admin-orders.test.ts`, did not wait for the background email, so "a payment is refused too early…" failed in 19 of 20 runs on an idle computer. The shop was not at fault. Each now waits with `await h.background.idle()`; afterwards all 294 integration tests passed in three complete runs. Committed locally as `9879969`, not pushed.
 - Authentication, catalogue, upload and cart limitations: `docs/security.md`.
 - The product listing cannot be filtered by size or colour yet.
 - Category images can be set only by https address, not chosen from product images.
@@ -232,7 +235,7 @@ The remote has everything up to 2026-12-27. Later work is committed locally and 
 
 ### Documentation
 
-[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md)
+[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Origin security](docs/origin-security.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md)
 
 ---
 

@@ -40,7 +40,7 @@ Counted in PostgreSQL, before password hashing. Exceeding one returns 429 with `
 | Registration or reset, per IP | 20 per hour |
 | Opening emailed links, per IP | 30 per 15 minutes |
 
-IP limits are generous because mobile networks put many customers behind one address. Behind a proxy, set `TRUST_PROXY_HOPS` correctly or all customers share one limit.
+IP limits are generous because mobile networks put many customers behind one address. Behind Cloudflare, the address is believed only from our own tunnel: see `origin-security.md`.
 
 ### Known limitations
 

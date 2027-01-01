@@ -6,9 +6,20 @@
 !css
 !js
 !deploy/Caddyfile
+!deploy/Caddyfile.tunnel
+!deploy/Caddyfile.direct
 !backend/package.json
 !backend/package-lock.json
 !backend/tsconfig.json
 !backend/tsconfig.build.json
 !backend/src
 !backend/migrations
+# For builds by hand: never these, wherever they are. deploy/release.sh is stricter and
+# uses only what is committed.
+**/.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.dump
+**/*.backup
+**/*.log

@@ -1,0 +1,12 @@
+# Straight from the internet, without Cloudflare's proxy. Caddy gets and renews the certificate itself.
+# No visitor header is believed.
+{
+	admin off
+}
+
+import /etc/caddy/Caddyfile
+import health
+
+{$SITE_ADDRESS} {
+	import shop
+}
