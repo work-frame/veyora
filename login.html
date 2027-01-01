@@ -52,6 +52,12 @@
           <p id="login-err-password" class="field__error" hidden></p>
         </div>
 
+        <div class="field" id="login-code-field" hidden>
+          <label for="login-code" class="field__label">Sign-in Code</label>
+          <input id="login-code" name="code" type="text" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-describedby="login-err-code">
+          <p id="login-err-code" class="field__error" hidden></p>
+        </div>
+
         <button type="submit" class="btn btn--primary btn--block btn--lg" id="login-submit-btn">Sign In</button>
       </form>
 

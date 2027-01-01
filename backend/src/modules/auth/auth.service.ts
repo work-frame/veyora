@@ -1,18 +1,24 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { Database } from '../../db/pool.ts';
 import type { UserRow } from '../../db/schema.ts';
+import { limitFailures, type LimitRule } from '../../http/rate-limit.ts';
 import type { Background } from '../../lib/background.ts';
 import { AppError } from '../../lib/errors.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { alreadyRegisteredEmail, confirmRegistrationEmail, passwordResetEmail } from './auth.emails.ts';
-import type { initialAdmin, registerBody, updateProfileBody } from './auth.schemas.ts';
+import { adminPassword, type initialAdmin, type registerBody, type updateProfileBody } from './auth.schemas.ts';
+import type { AuthKeys } from './keys.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
+import { hasSignInCodes, useSignInCode } from './sign-in-codes.ts';
 import { createSession, revokeAllSessions, type NewSession } from './sessions.ts';
 import { createToken, hashToken } from './tokens.ts';
 
 const REGISTRATION_TTL_MS = 24 * 60 * 60_000;
 const RESET_TTL_MS = 30 * 60_000;
+/** Only whoever knows the password gets this far. */
+const CODE_LIMIT: LimitRule = { scope: 'sign-in-code', limit: 10, windowSeconds: 3_600 };
 
 const invalidLink = () =>
   new AppError('VALIDATION_ERROR', 'This link is invalid or has expired. Please request a new one.');
@@ -27,20 +33,39 @@ export interface AuthDependencies {
   mailer: Mailer;
   background: Background;
   publicOrigin: string;
+  keys: AuthKeys;
+  /** In production: an administrator without sign-in codes cannot sign in. */
+  adminsNeedCodes: boolean;
 }
 
-export function createAuthService({ db, mailer, background, publicOrigin }: AuthDependencies) {
+export function createAuthService({ db, mailer, background, publicOrigin, keys, adminsNeedCodes }: AuthDependencies) {
   const findByEmail = (email: string) =>
     db.selectFrom('users').selectAll().where('email', '=', email).executeTakeFirst();
+
+  /** After the password, so that nobody else learns which accounts have codes. */
+  async function checkAdminCode(userId: string, code: string | undefined): Promise<void> {
+    if (!(await hasSignInCodes(db, userId))) {
+      if (!adminsNeedCodes) return;
+      throw new AppError('FORBIDDEN', 'This administrator needs sign-in codes first. The owner sets them up with "npm run admin:codes".');
+    }
+    const message = 'Enter the 6 digits from your authenticator app.';
+    if (!code) throw new AppError('SIGN_IN_CODE_REQUIRED', message);
+    if (!(await limitFailures(db, CODE_LIMIT, userId, async () => (await useSignInCode(db, keys, userId, code)) || null))) {
+      const wrong = 'This code is wrong or was used before. Wait for the next one.';
+      throw new AppError('SIGN_IN_CODE_REQUIRED', wrong, { code: wrong });
+    }
+  }
 
   return {
     /** Does the same work whether or not the address is taken; only the email differs. */
     async register(input: z.output<typeof registerBody>): Promise<void> {
       const { token, hash } = createToken();
-      const passwordHash = await hashPassword(input.password);
+      const id = randomUUID();
+      const passwordHash = await hashPassword(keys, { kind: 'registration', id }, input.password);
       const pending = await db
         .insertInto('pending_registrations')
         .values({
+          id,
           email: input.email,
           password_hash: passwordHash,
           full_name: input.fullName,
@@ -73,7 +98,7 @@ export function createAuthService({ db, mailer, background, publicOrigin }: Auth
         .where('expires_at', '>', sql<Date>`now()`)
         .executeTakeFirst();
       if (!pending) throw invalidLink();
-      if (!(await verifyPassword(pending.password_hash, password))) {
+      if (!(await verifyPassword(keys, { kind: 'registration', id: pending.id }, pending.password_hash, password))) {
         const message = 'Enter the password you chose when registering.';
         throw new AppError('VALIDATION_ERROR', message, { password: message });
       }
@@ -91,17 +116,22 @@ export function createAuthService({ db, mailer, background, publicOrigin }: Auth
           .returningAll()
           .executeTakeFirst();
         await tx.deleteFrom('pending_registrations').where('email', '=', pending.email).execute();
-        return created;
+        if (!created) return undefined;
+        // The account has its number only now, and its password belongs to that number.
+        const password_hash = await hashPassword(keys, { kind: 'user', id: created.id }, password);
+        await tx.updateTable('users').set({ password_hash }).where('id', '=', created.id).execute();
+        return { ...created, password_hash };
       });
       // Reachable only with the emailed token, so this tells strangers nothing.
       if (!user) throw new AppError('CONFLICT', 'This account is already confirmed. Please sign in.');
-      return { user, session: await createSession(db, user) };
+      return { user, session: await createSession(db, keys, user) };
     },
 
     /** Unknown, disabled and wrong-password accounts are indistinguishable. */
-    async login(email: string, password: string): Promise<SignedIn> {
+    async login(email: string, password: string, code?: string): Promise<SignedIn> {
       const user = await findByEmail(email);
-      const valid = await verifyPassword(user?.password_hash, password);
+      const valid = await verifyPassword(keys, { kind: 'user', id: user?.id ?? '' }, user?.password_hash, password);
+      if (user && valid && user.role === 'admin' && !user.disabled_at) await checkAdminCode(user.id, code);
       const session =
         user && valid
           ? await db.transaction().execute(async (tx) => {
@@ -115,7 +145,7 @@ export function createAuthService({ db, mailer, background, publicOrigin }: Auth
                 .where('disabled_at', 'is', null)
                 .forShare()
                 .executeTakeFirst();
-              return current ? createSession(tx, user) : null;
+              return current ? createSession(tx, keys, user) : null;
             })
           : null;
       if (!user || !session) {
@@ -132,23 +162,38 @@ export function createAuthService({ db, mailer, background, publicOrigin }: Auth
       if (!user || user.disabled_at) return;
       // After the response, so its timing does not reveal that the account exists.
       background.run('password-reset-email', async () => {
-        const { token, hash } = createToken();
+        const token = keys.createToken('password-reset', user.id);
         await db
           .insertInto('password_reset_tokens')
-          .values({ user_id: user.id, token_hash: hash, expires_at: new Date(Date.now() + RESET_TTL_MS) })
+          .values({ user_id: user.id, token_hash: hashToken(token), expires_at: new Date(Date.now() + RESET_TTL_MS) })
           .execute();
         await mailer.send(passwordResetEmail(user.email, publicOrigin, token));
       });
     },
 
     async resetPassword(token: string, newPassword: string): Promise<void> {
-      const passwordHash = await hashPassword(newPassword);
+      const account = await db
+        .selectFrom('password_reset_tokens')
+        .innerJoin('users', 'users.id', 'password_reset_tokens.user_id')
+        .select(['users.id', 'users.role'])
+        .where('token_hash', '=', hashToken(token))
+        .where('used_at', 'is', null)
+        .where('expires_at', '>', sql<Date>`now()`)
+        .executeTakeFirst();
+      if (!account || !keys.tokenBelongsTo(token, 'password-reset', account.id)) throw invalidLink();
+      const strong = account.role === 'admin' ? adminPassword.safeParse(newPassword) : null;
+      if (strong && !strong.success) {
+        const message = strong.error.issues[0]?.message ?? 'Choose another password.';
+        throw new AppError('VALIDATION_ERROR', message, { password: message });
+      }
+      const passwordHash = await hashPassword(keys, { kind: 'user', id: account.id }, newPassword);
       await db.transaction().execute(async (tx) => {
         // Claiming the token in one statement means it cannot be used twice at once.
         const claimed = await tx
           .updateTable('password_reset_tokens')
           .set({ used_at: sql`now()` })
           .where('token_hash', '=', hashToken(token))
+          .where('user_id', '=', account.id)
           .where('used_at', 'is', null)
           .where('expires_at', '>', sql<Date>`now()`)
           .returning('user_id')
@@ -178,8 +223,9 @@ export function createAuthService({ db, mailer, background, publicOrigin }: Auth
 }
 
 /** Only for the server-side command. Never promotes an existing customer. */
-export async function createInitialAdmin(db: Database, input: z.output<typeof initialAdmin>): Promise<UserRow> {
-  const passwordHash = await hashPassword(input.password);
+export async function createInitialAdmin(db: Database, keys: AuthKeys, input: z.output<typeof initialAdmin>): Promise<UserRow> {
+  const id = randomUUID();
+  const passwordHash = await hashPassword(keys, { kind: 'user', id }, input.password);
   return db.transaction().execute(async (tx) => {
     await sql`SELECT pg_advisory_xact_lock(hashtext('veyora:initial-admin'))`.execute(tx);
     if (await tx.selectFrom('users').select('id').where('role', '=', 'admin').executeTakeFirst()) {
@@ -187,7 +233,7 @@ export async function createInitialAdmin(db: Database, input: z.output<typeof in
     }
     const admin = await tx
       .insertInto('users')
-      .values({ email: input.email, full_name: input.fullName, password_hash: passwordHash, role: 'admin' })
+      .values({ id, email: input.email, full_name: input.fullName, password_hash: passwordHash, role: 'admin' })
       .onConflict((oc) => oc.column('email').doNothing())
       .returningAll()
       .executeTakeFirst();

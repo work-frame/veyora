@@ -21,6 +21,8 @@ npm run db:stop       # afterwards: stops the database and the mail catcher
 
 A customer account exists too: `customer@veyora.example`, password `veyora-demo-customer`. These logins open only this invented shop. Use two browser windows, one of them private, for customer and administrator.
 
+**The first start after an update** brings an earlier demonstration up to date and keeps what is in it. Only customer accounts that you registered yourself need a new password, by "Forgot password?".
+
 **Before the meeting:** run `npm run demo:reset`, then `npm run demo`, and open all three addresses once.
 
 ## Suggested order, about 15 minutes

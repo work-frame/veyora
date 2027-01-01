@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseEnv } from '../../src/config/env.ts';
+import { assertServerSecrets, parseEnv } from '../../src/config/env.ts';
 
 const valid = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
@@ -88,4 +88,21 @@ test('addresses of the shop are optional, and never half accepted', () => {
   assert.deepEqual([empty.ORDER_ALERT_EMAILS, empty.CONTACT_EMAIL], [[], undefined]);
   for (const ORDER_ALERT_EMAILS of ['nobody', 'a@shop.example;b@shop.example', 'Ada <a@shop.example>', Array(6).fill('a@shop.example').join(',')]) assert.throws(() => parseEnv({ ...valid, ORDER_ALERT_EMAILS }), /ORDER_ALERT_EMAILS/);
   for (const CONTACT_EMAIL of ['nobody', 'a@shop.example,b@shop.example']) assert.throws(() => parseEnv({ ...valid, CONTACT_EMAIL }), /CONTACT_EMAIL/);
+});
+
+test('a real server needs its own secrets, and a way to know its visitors', () => {
+  const secret = 'a'.repeat(44);
+  const production = { ...valid, NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example' };
+  const refused = (source: Record<string, string>, message: RegExp) => assert.throws(() => assertServerSecrets(parseEnv(source)), (err: Error) => message.test(err.message) && !err.message.includes(secret));
+  assertServerSecrets(parseEnv(valid));
+  refused(production, /AUTH_SECRET/);
+  refused({ ...valid, DATABASE_URL: 'postgresql://veyora_api:hunter2@db.example.supabase.co:5432/postgres?sslmode=verify-full' }, /AUTH_SECRET/);
+  refused({ ...production, AUTH_SECRET: secret }, /PROXY_SECRET/);
+  assertServerSecrets(parseEnv({ ...production, AUTH_SECRET: secret, PROXY_SECRET: secret }));
+  assertServerSecrets(parseEnv({ ...production, AUTH_SECRET: secret, TRUST_PROXY_HOPS: '1' }));
+  assert.equal(parseEnv({ ...valid, PROXY_SECRET: '' }).PROXY_SECRET, undefined);
+  assert.equal(parseEnv({ ...valid, PROXY_SECRET: `${secret}, ${'b'.repeat(44)}` }).PROXY_SECRET?.length, 2);
+  for (const wrong of [{ AUTH_SECRET: 'short' }, { PROXY_SECRET: 'short' }, { PROXY_SECRET: `${secret},short` }, { PROXY_SECRET: secret, TRUST_PROXY_HOPS: '1' }]) {
+    assert.throws(() => parseEnv({ ...valid, ...wrong } as Record<string, string>), /AUTH_SECRET|PROXY_SECRET|TRUST_PROXY_HOPS/);
+  }
 });

@@ -4,7 +4,7 @@ import { initialAdmin } from '../../src/modules/auth/auth.schemas.ts';
 import { createInitialAdmin } from '../../src/modules/auth/auth.service.ts';
 import { OPERATIONS } from '../../src/http/openapi.ts';
 import { testEnv, testImages } from '../helpers.ts';
-import { createHarness, PASSWORD } from './harness.ts';
+import { createHarness, PASSWORD, testKeys } from './harness.ts';
 
 const h = await createHarness('access');
 after(() => h.close());
@@ -110,8 +110,8 @@ test('only one initial admin can be created, and customers are never promoted', 
   await h.createUser('existing@example.test');
   const input = (email: string) => initialAdmin.parse({ email, fullName: 'Site Owner', password: 'a long admin password' });
 
-  await assert.rejects(createInitialAdmin(h.db, input('existing@example.test')), /belongs to a customer/);
-  const attempts = await Promise.allSettled(['one', 'two', 'three'].map((n) => createInitialAdmin(h.db, input(`${n}@example.test`))));
+  await assert.rejects(createInitialAdmin(h.db, testKeys, input('existing@example.test')), /belongs to a customer/);
+  const attempts = await Promise.allSettled(['one', 'two', 'three'].map((n) => createInitialAdmin(h.db, testKeys, input(`${n}@example.test`))));
   assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
   const admins = await h.db.selectFrom('users').select('id').where('role', '=', 'admin').execute();
   assert.equal(admins.length, 1);

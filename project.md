@@ -36,21 +36,22 @@
 | – | MUST FIX BEFORE CLIENT DEMO | Nothing known |
 | Client reads [`docs/handover.md`](docs/handover.md) and answers its list | REQUIRED FOR CLIENT HANDOVER | Client |
 | Back up this work: commit and push, and decide whether the public repository should be private | REQUIRED FOR CLIENT HANDOVER | Owner |
-| Migration 0014, sign-in of `veyora_api`, storage keys in `api.env`, image buckets, administrator, sample data | REQUIRED BEFORE STAGING | Owner's approval for each: [`docs/staging.md`](docs/staging.md) |
+| Migrations 0014 and 0015, sign-in of `veyora_api`, `AUTH_SECRET` and storage keys, image buckets, administrator with sign-in codes, sample data | REQUIRED BEFORE STAGING | Owner's approval for each: [`docs/staging.md`](docs/staging.md) |
+| Projects on Render and Vercel for staging, a mail catcher with port 2525, branch `staging` | REQUIRED BEFORE STAGING | Owner's approval: [`docs/deployment.md`](docs/deployment.md) |
 | The same journeys against hosted staging | REQUIRED BEFORE STAGING | The line above |
 | Delivery areas, methods, fees and days (D5b to D5d) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
 | Real products, prices, pictures and stock | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
 | Contact details, terms, privacy and returns texts (D24) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
 | Refused parcels: attempts and costs (D32); how the courier collects, highest order value (D33) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
 | Addresses for new orders and for contact messages | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
-| Email service (D7), domain, server, Cloudflare tunnel, Supabase project for the real shop | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Owner's accounts |
+| Email service (D7), paid plans on Vercel, Render and Supabase, Supabase project for the real shop; a domain is recommended | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Owner's accounts |
 | Test at the real address, on real phones and in Safari; rehearse a restore on hosted Supabase; daily backups | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | The line above |
 | Review the accepted risks below | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Owner |
 | Online payments and refunds after dispatch, customer list, sales report, filter by size or colour, a limit for pay on delivery | OPTIONAL FUTURE IMPROVEMENT | – |
 
 **Security risks that remain**
 
-- Whoever has the password of `veyora_api` can take over an existing administrator. Accepted for staging, to be reviewed before launch: `docs/security.md`.
+- The password of `veyora_api` no longer opens an administrator's account (1 January 2027), but still lets its holder read and change customers' data, orders and stock: `docs/security.md`.
 - Product images are public to anyone with their address. Accepted for staging.
 - The repository on GitHub is public, with all internal documents.
 - Two moderate advisories in the migration tool, which the running shop does not use.
@@ -70,12 +71,13 @@
 
 | Part | What is missing |
 | --- | --- |
-| Hosting (`deploy/`): containers, Cloudflare Tunnel, visitor addresses, caching headers, versions and going back | Rehearsed on this computer with a stand-in for the tunnel: forged addresses had no effect, and going back to an earlier version worked. **No real tunnel, zone, server or domain yet.** What only staging can show is listed in `docs/origin-security.md`. |
+| Hosting on Vercel and Render: `vercel.json`, `deploy/render.*.yaml`, `deploy/build-site.mjs`, the proxy's secret, `deploy/check-hosted.mjs` | The production build passed complete journeys in Chrome behind stand-ins for both hosts and for Supabase Storage. **The real hosts were never used:** their handling of cookies, `Origin` and visitors' addresses must be confirmed on staging. |
+| Not in use any more: containers, Cloudflare Tunnel, visitor addresses, caching headers, versions and going back | Rehearsed on this computer with a stand-in for the tunnel: forged addresses had no effect, and going back to an earlier version worked. **No real tunnel, zone, server or domain yet.** What only staging can show is listed in `docs/origin-security.md`. |
 | Emails | Every message read in a local mail catcher. Not through a real provider. |
 | Supabase | The hosted database and its certificate are verified. The shop itself has not used it yet, nor the pooler with the restricted role, nor the hosted storage. |
 | Safari and real phones | Not tested |
 
-**3. Waiting for the owner's accounts:** server, domain in Cloudflare with a tunnel, email service.
+**3. Waiting for the owner's accounts:** Vercel, Render, email service.
 
 **4. Waiting for a business decision:** attempts and costs for refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
 

@@ -8,6 +8,7 @@ const source = {
   DATABASE_URL: 'postgresql://veyora_api.abcdefghijklmnopqrst:hunter2%40@pooler.example:5432/postgres?sslmode=verify-full&sslrootcert=/etc/veyora/database-ca.crt',
   SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
   SUPABASE_SECRET_KEY: 'sb_secret_0123456789abcdef',
+  AUTH_SECRET: 'the secret of staging, and of nothing else',
   PUBLIC_ORIGIN: 'https://<domain>',
   SMTP_URL: 'smtps://real:secret@mail.example:465',
   ALLOW_TEST_ORDERS: 'true',
@@ -23,6 +24,7 @@ test('staging on this computer keeps the database and its protection, and change
   assert.equal(url.searchParams.get('sslrootcert'), CA);
   assert.equal(env.PUBLIC_ORIGIN, 'http://localhost:4000');
   assert.equal(env.HOST, '127.0.0.1');
+  assert.equal(env.AUTH_SECRET, source.AUTH_SECRET);
 });
 
 test('staging never sends to a real mail server, nor offers test orders', () => {

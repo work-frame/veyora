@@ -72,3 +72,17 @@ test('the bucket is created once and corrected afterwards', async (t) => {
   assert.deepEqual(created.map((b) => [b.id, b.public]), [['pics-removed', false], ['pics', true]], 'removed images are private');
   assert.deepEqual(created[1].allowed_mime_types, ['image/jpeg', 'image/png', 'image/webp']);
 });
+
+test('a backup reads files with the key, and puts them back under their old name', async (t) => {
+  let status = 200;
+  const { seen, storage } = await fakeSupabase(t, () => status);
+  const key = '00000000-0000-4000-8000-000000000000.webp';
+  assert.ok(await storage().read(key));
+  await storage().putBack(key, Buffer.from('image'));
+  assert.deepEqual(seen.map((s) => s.line), [`GET /storage/v1/object/pics/${key}`, `POST /storage/v1/object/pics/${key}`]);
+  assert.equal(seen[1]?.headers['content-type'], 'image/webp');
+  status = 404;
+  assert.equal(await storage().read(key), null);
+  status = 500;
+  await assert.rejects(storage().read(key), (err) => err instanceof AppError && err.status === 503);
+});

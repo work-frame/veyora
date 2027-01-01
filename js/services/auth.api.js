@@ -37,8 +37,9 @@ export const apiAuthService = {
     return { ok: true, data: res.data.user, error: null };
   },
 
-  async signIn({ email, password }) {
-    const res = await apiRequest('POST', '/auth/login', { email, password });
+  /** `code` is only for administrators with sign-in codes: the first answer is then SIGN_IN_CODE_REQUIRED. */
+  async signIn({ email, password, code }) {
+    const res = await apiRequest('POST', '/auth/login', { email, password, ...(code ? { code } : {}) });
     if (res.ok) emit('auth:changed', res.data);
     return res;
   },

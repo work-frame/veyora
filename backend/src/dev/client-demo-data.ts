@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { createApp } from '../app.ts';
@@ -9,7 +10,8 @@ import { Background } from '../lib/background.ts';
 import { createLogger } from '../lib/logger.ts';
 import { createSmtpMailer } from '../mail/mailer.ts';
 import { createInitialAdmin } from '../modules/auth/auth.service.ts';
-import { hashPassword } from '../modules/auth/passwords.ts';
+import { AuthKeys } from '../modules/auth/keys.ts';
+import { hashPassword, verifyPassword } from '../modules/auth/passwords.ts';
 import { createProductBody } from '../modules/catalog/catalog.schemas.ts';
 import { createProductWriter } from '../modules/catalog/product-writer.ts';
 import { createImageStorage } from '../modules/media/create-image-storage.ts';
@@ -24,10 +26,12 @@ export const DEMO_LOGINS = {
 
 /** Fills an empty, migrated database. `db` is the owner of the tables. */
 export async function prepareDemo(db: Database, env: Env): Promise<void> {
-  const admin = await createInitialAdmin(db, { ...DEMO_LOGINS.admin, fullName: 'Demo Administrator' });
+  const keys = new AuthKeys(env.AUTH_SECRET);
+  const admin = await createInitialAdmin(db, keys, { ...DEMO_LOGINS.admin, fullName: 'Demo Administrator' });
+  const customer = randomUUID();
   await db
     .insertInto('users')
-    .values({ email: DEMO_LOGINS.customer.email, full_name: 'Demo Customer', phone: '08030000001', password_hash: await hashPassword(DEMO_LOGINS.customer.password), role: 'customer' })
+    .values({ id: customer, email: DEMO_LOGINS.customer.email, full_name: 'Demo Customer', phone: '08030000001', password_hash: await hashPassword(keys, { kind: 'user', id: customer }, DEMO_LOGINS.customer.password), role: 'customer' })
     .execute();
   const { categories, categoryIds } = await saveSampleCatalogue(db, createImageStorage(env), admin.id);
   const fashion = categoryIds.get(categories.find((c) => c.slug === 'fashion')?.id ?? '') ?? '';
@@ -35,6 +39,19 @@ export async function prepareDemo(db: Database, env: Env): Promise<void> {
   await loadDemoDelivery(db);
   await placeOrders(db, env);
   await db.deleteFrom('rate_limits').execute(); // So that the audience can order at once.
+}
+
+/**
+ * For a demonstration that was prepared by an earlier version, whose passwords no longer
+ * work. Everything in it stays as it is; only the two known passwords are saved again.
+ */
+export async function renewDemoPasswords(db: Database, env: Env): Promise<void> {
+  const keys = new AuthKeys(env.AUTH_SECRET);
+  for (const { email, password } of Object.values(DEMO_LOGINS)) {
+    const user = await db.selectFrom('users').select(['id', 'password_hash']).where('email', '=', email).executeTakeFirst();
+    if (!user || (await verifyPassword(keys, { kind: 'user', id: user.id }, user.password_hash, password))) continue;
+    await db.updateTable('users').set({ password_hash: await hashPassword(keys, { kind: 'user', id: user.id }, password) }).where('id', '=', user.id).execute();
+  }
 }
 
 const COLOURS = { White: '#f4f2ec', Green: '#2f6f5e' };

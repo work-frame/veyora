@@ -7,15 +7,15 @@
 - Unexpected errors return a generic message; details go only to the log.
 - Request logs record method, path and status, but not query strings, cookies, headers or bodies.
 - Security headers, a 100 KB JSON limit, no `X-Powered-By`, and `no-store` by default.
-- `X-Forwarded-For` is ignored unless `TRUST_PROXY_HOPS` is set.
+- `X-Forwarded-For` is ignored unless `PROXY_SECRET` or `TRUST_PROXY_HOPS` is set. Production refuses to start without either.
 - PostgreSQL listens on 127.0.0.1 only in local development.
 
 ## Accounts (Phase 2)
 
 | Concern | Implementation |
 | --- | --- |
-| Passwords | Argon2id (19 MiB, 2 passes, 1 lane: OWASP's minimum). 8-128 characters; at least 15 for the first admin. |
-| Sessions | 256-bit random token in an `HttpOnly`, `SameSite=Lax` cookie. Only its SHA-256 hash is stored. |
+| Passwords | Argon2id (19 MiB, 2 passes, 1 lane: OWASP's minimum). 8-128 characters; at least 15 for administrators, also in a reset. Made with a secret outside the database: see "Administrators". |
+| Sessions | Token of 128 random bits and a 128-bit seal for its account, in an `HttpOnly`, `SameSite=Lax` cookie. Only its SHA-256 hash is stored. |
 | Cookie security | On https: `Secure` and the `__Host-` prefix. Production refuses to start without an https `PUBLIC_ORIGIN`. |
 | Session life | Customers: 30 days, or 14 days idle. Admins: 12 hours, or 2 hours idle. |
 | Revocation | Logout ends one session. A password reset ends all of them. Disabling an account or changing its role applies on the next request. |
@@ -35,16 +35,17 @@ Counted in PostgreSQL, before password hashing. Exceeding one returns 429 with `
 | --- | --- |
 | Login, per account and IP | 10 per 15 minutes; cleared by a successful login |
 | Login, per account | 50 per hour |
+| Wrong sign-in codes, per administrator | 10 per hour |
 | Login, per IP | 100 per 15 minutes |
 | Registration or reset, per email | 3 per hour |
 | Registration or reset, per IP | 20 per hour |
 | Opening emailed links, per IP | 30 per 15 minutes |
 
-IP limits are generous because mobile networks put many customers behind one address. Behind Cloudflare, the address is believed only from our own tunnel: see `origin-security.md`.
+IP limits are generous because mobile networks put many customers behind one address. On Render, the address is believed only because Vercel sends it with a secret: see `deployment.md`.
 
 ### Known limitations
 
-- No two-factor authentication. Recommended for admins before launch.
+- Customers have no second factor. Administrators do.
 - Passwords are not checked against lists of leaked passwords.
 - Someone can deliberately use up an account's 50 hourly attempts and block its login for up to an hour. Existing sessions keep working.
 - There is no "sign out everywhere" button; a password reset does it.
@@ -205,16 +206,19 @@ Orders, delivery, products and categories refuse a change based on an outdated p
 
 No page uses mock data in normal operation. What is left in `js/mock/` serves the offline preview and the sample catalogue. Mock data that earlier versions left in the browser, including typed contact messages, is deleted.
 
-## Accepted risk: existing admin accounts
+## Administrators
 
-Accepted for staging on 1 January 2027. Review before launch.
+Since 1 January 2027, the password of the database role is no longer enough to act as an administrator. Before, its holder could write a password hash or a session for one.
 
-Someone who controls the API server, or holds the `veyora_api` database password, can change an
-existing administrator's password hash or create a session, and so act as that administrator. The
-server needs these rights for sign-in and password changes. It still cannot write `users.role` or
-`users.disabled_at`, so it cannot promote an account.
+| Protection | How |
+| --- | --- |
+| A secret outside the database | Password hashes and tokens are made with `AUTH_SECRET`, which only the server and the owner have (`modules/auth/keys.ts`). A copy of the database is also of no use for guessing passwords. |
+| Each belongs to one account | A hash, session or reset link names its account under that secret. Copying one's own onto an administrator does not work. Hashes of unconfirmed registrations are kept apart, because anyone can register with an administrator's address. |
+| Sign-in codes | Six digits from an authenticator app (RFC 6238), each accepted once, 10 wrong ones per hour. In production **no administrator signs in without them.** |
+| Only the owner sets codes up | `npm run admin:codes`, with the owner's database access. The server's role cannot add, replace or remove them, and there is no page for it that could be attacked. The keys are encrypted. |
+| Long passwords | At least 15 characters, also when reset by email. A reset does not remove the codes. |
 
-Staging rules: test data only, no real customer details, and an administrator password used nowhere else.
+What still holds: **whoever controls the running server, or has both `AUTH_SECRET` and the database password, can act as an administrator.** With the database password alone, someone can still read and change customers' data, orders, prices and stock, and lock people out. So both stay secret, and the database password is replaced at once if it may have leaked.
 
 ## Accepted risk: product images are public
 

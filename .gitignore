@@ -14,6 +14,7 @@
 # Generated
 node_modules/
 dist/
+/site/
 
 # Local to one computer
 .claude/settings.local.json

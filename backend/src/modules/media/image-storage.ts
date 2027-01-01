@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 export type ImageType = 'jpg' | 'png' | 'webp';
@@ -11,6 +11,9 @@ export type ImageType = 'jpg' | 'png' | 'webp';
 export interface ImageStorage {
   save(data: Buffer, type: ImageType): Promise<string>;
   exists(key: string): Promise<boolean>;
+  /** For backups: the file, or null if it is missing, and putting one back under its old name. */
+  read(key: string): Promise<Buffer | null>;
+  putBack(key: string, data: Buffer): Promise<void>;
   url(key: string): string;
 }
 
@@ -73,6 +76,11 @@ export function createDiskImageStorage(directory: string, publicOrigin: string):
     async exists(key) {
       if (!STORAGE_KEY.test(key)) return false;
       return access(join(root, key)).then(() => true, () => false);
+    },
+    read: (key) => readFile(join(root, key)).catch((err: NodeJS.ErrnoException) => (err.code === 'ENOENT' ? null : Promise.reject(err))),
+    async putBack(key, data) {
+      await mkdir(root, { recursive: true });
+      await writeFile(join(root, key), data, { flag: 'wx' });
     },
     url: (key) => `${publicOrigin}/media/${key}`,
   };

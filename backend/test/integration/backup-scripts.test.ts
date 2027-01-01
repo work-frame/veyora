@@ -60,15 +60,15 @@ test('backup and restore copy everything, refuse a used database, and never show
 
   const restore = run('restore.sh', copy, join(folder, name));
   assert.equal(restore.status, 0, restore.stderr);
-  assert.match(restore.stdout, /Newest migration: 0014/);
+  assert.match(restore.stdout, /Newest migration: 0015/);
   const before = await contents(source);
-  assert.equal(Object.keys(before).length, 26);
+  assert.equal(Object.keys(before).length, 27);
   assert.match(before.categories ?? '', /Saved/);
   assert.deepEqual(await contents(copy), before);
 
   const again = run('restore.sh', copy, join(folder, name));
   assert.notEqual(again.status, 0);
-  assert.match(again.stderr, /already has 26 tables/);
+  assert.match(again.stderr, /already has 27 tables/);
   appendFileSync(join(folder, name), 'damage');
   assert.notEqual(run('restore.sh', copy, join(folder, name)).status, 0, 'a damaged file is refused');
 

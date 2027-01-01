@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import type { Database } from '../../db/pool.ts';
 import type { UserRow } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
+import type { AuthKeys } from './keys.ts';
 import { findSessionUser, type SessionCookie } from './sessions.ts';
 
 declare global {
@@ -13,11 +14,11 @@ declare global {
   }
 }
 
-export function loadSession(db: Database, cookie: SessionCookie): RequestHandler {
+export function loadSession(db: Database, keys: AuthKeys, cookie: SessionCookie): RequestHandler {
   return async (req, res, next) => {
     const token = cookie.read(req);
     if (token) {
-      const user = await findSessionUser(db, token);
+      const user = await findSessionUser(db, keys, token);
       if (user) req.user = user;
       else cookie.clear(res);
     }

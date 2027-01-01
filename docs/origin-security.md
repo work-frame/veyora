@@ -1,5 +1,7 @@
 # How the server knows that a request came through our Cloudflare zone
 
+> **Not in use.** The shop will run on Vercel and Render: see `deployment.md`. This describes the earlier plan with a Cloudflare tunnel.
+
 Decided on 2026-12-31. Nothing is deployed, and no Cloudflare resource exists yet.
 
 ## Why it matters

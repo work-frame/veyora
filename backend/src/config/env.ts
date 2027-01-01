@@ -10,12 +10,27 @@ export function isThisComputer(address: string): boolean {
 /** One plain address, without a name. */
 const mailAddress = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/;
 
+/** Only for a database on this computer. Public, so it protects nothing. */
+const LOCAL_AUTH_SECRET = 'veyora-local-development-only-not-a-secret';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     HOST: z.string().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(0).max(65535).default(4000),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    /**
+     * Makes password hashes and sign-in tokens. Without it a copy of the database is of no use for signing in.
+     * Losing or changing it makes every password invalid: see docs/deployment.md.
+     */
+    AUTH_SECRET: z.string().min(32, 'must be at least 32 characters, from "openssl rand -base64 32"').default(LOCAL_AUTH_SECRET),
+    /** Shared with Vercel, which sends it with every request. Two, separated by a comma, while it is replaced. */
+    PROXY_SECRET: z
+      .string()
+      .transform((v) => v.split(',').map((secret) => secret.trim()).filter(Boolean))
+      .refine((list) => list.length <= 2 && list.every((secret) => secret.length >= 32), 'must be at least 32 characters, or two such values separated by a comma')
+      .transform((list) => (list.length > 0 ? list : undefined))
+      .optional(),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     DATABASE_URL: postgresUrl,
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
@@ -68,6 +83,9 @@ const envSchema = z
     if (!isThisComputer(env.DATABASE_URL) && new URL(env.DATABASE_URL).searchParams.get('sslmode') !== 'verify-full') {
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'must use sslmode=verify-full for a database on another computer' });
     }
+    if (env.PROXY_SECRET && env.TRUST_PROXY_HOPS > 0) {
+      ctx.addIssue({ code: 'custom', path: ['TRUST_PROXY_HOPS'], message: 'must be 0 with PROXY_SECRET' });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (!env.PUBLIC_ORIGIN.startsWith('https://')) {
       ctx.addIssue({ code: 'custom', path: ['PUBLIC_ORIGIN'], message: 'must use https in production' });
@@ -81,6 +99,17 @@ const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/**
+ * For everything that makes or checks passwords and sessions. Not part of parseEnv,
+ * so that migrations and storage commands need no secret that they do not use.
+ */
+export function assertServerSecrets(env: Env): void {
+  const isReal = env.NODE_ENV === 'production' || !isThisComputer(env.DATABASE_URL);
+  if (isReal && env.AUTH_SECRET === LOCAL_AUTH_SECRET) throw new Error('AUTH_SECRET is required: at least 32 random characters, kept in a password manager. See docs/deployment.md.');
+  // Without either, all visitors would look like one and share every limit.
+  if (env.NODE_ENV === 'production' && !env.PROXY_SECRET && env.TRUST_PROXY_HOPS === 0) throw new Error('PROXY_SECRET is required behind Vercel, or TRUST_PROXY_HOPS behind another proxy. See docs/deployment.md.');
+}
 
 /** Validates configuration. Errors name the variable but never echo its value. */
 export function parseEnv(source: Record<string, string | undefined>): Env {

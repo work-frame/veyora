@@ -1,5 +1,5 @@
 import { createApp } from './app.ts';
-import { isThisComputer, type Env } from './config/env.ts';
+import { assertServerSecrets, isThisComputer, type Env } from './config/env.ts';
 import { createDatabase } from './db/pool.ts';
 import { assertRestrictedRole } from './db/restricted-role.ts';
 import { Background } from './lib/background.ts';
@@ -32,6 +32,7 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
 
   if (!testing) {
     try {
+      assertServerSecrets(env);
       await assertNoTestData(db);
       if (env.NODE_ENV === 'production' || !isThisComputer(env.DATABASE_URL)) await assertRestrictedRole(db);
     } catch (err) {
@@ -49,6 +50,10 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
     }
     logger.info({ address: server.address() }, 'Veyora API listening');
   });
+
+  // Longer than the proxies in front keep a connection, or they now and then use one that was just closed.
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
 
   const purgeTimer = setInterval(() => {
     background.run('purge-expired-auth-data', () => purgeExpiredAuthData(db));

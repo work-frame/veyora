@@ -21,7 +21,7 @@ export const IMAGE_COLUMNS = {
   categories: ['image_url'],
 } as const;
 
-async function usedImages(db: Database): Promise<Set<string>> {
+export async function usedImages(db: Database): Promise<Set<string>> {
   const columns = Object.entries(IMAGE_COLUMNS).flatMap(([table, names]) => names.map((name) => sql`SELECT ${sql.ref(name)} AS place FROM ${sql.table(table)} WHERE ${sql.ref(name)} IS NOT NULL`));
   const { rows } = await sql<{ key: string }>`
     SELECT DISTINCT found[1] AS key FROM (${sql.join(columns, sql` UNION ALL `)}) AS places, regexp_matches(place, '([0-9a-f-]{36}\\.(?:jpg|png|webp))', 'g') AS found`.execute(db);

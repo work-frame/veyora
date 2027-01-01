@@ -8,7 +8,8 @@ The shop on this computer, with the hosted staging database and image storage. F
 | --- | --- |
 | Supabase project `veyora-staging` | PostgreSQL 17.12, migrations 0001 to 0013, Row Level Security on all 26 tables, Data API off (confirmed by the owner) |
 | Role `veyora_api` | Has a password, saved only in `api.env`. **Cannot sign in yet** (NOLOGIN): needs the owner's approval. |
-| Migration 0014 | **Not applied.** The current code needs it. |
+| Migrations 0014 and 0015 | **Not applied.** The current code needs both. |
+| Render and Vercel | Nothing exists. The files are ready: `deployment.md`. |
 | Images | Buckets not created yet |
 | Data | None: no administrator, products or delivery fees |
 | Emails | To the mail catcher on this computer. No provider chosen. |
@@ -31,11 +32,12 @@ Each step changes the hosted project and needs the owner's approval. `private` a
 
 | # | Step | How |
 | --- | --- | --- |
-| 0 | Apply migration 0014 | After a backup: step 8 of "Supabase" in `deployment.md` |
+| 0 | Apply migrations 0014 and 0015 | After a backup: step 8 of "Supabase" in `deployment.md` |
 | 1 | Let the server sign in | `ALTER ROLE veyora_api LOGIN;` as the owner |
-| 2 | Copy the two lines `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `owner.env` to `api.env` | In an editor |
+| 2 | Write the same new `AUTH_SECRET` (`openssl rand -base64 32`) into `owner.env` and `api.env`, and copy the two lines `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `owner.env` to `api.env` | In an editor |
 | 3 | Create the image buckets | `node --env-file="$private/owner.env" backend/dist/cli/prepare-storage.js` |
 | 4 | Create the administrator, with a password used nowhere else | Step 12 of "Supabase" in `deployment.md` |
+| 4b | Give the administrator sign-in codes. Needed on Render, not for `npm run staging`. | Step 13 of "Supabase" in `deployment.md` |
 | 5 | Load the 12 fictional products | `cd backend && node --env-file="$private/owner.env" src/cli/seed-dev.ts` |
 | 6 | Enter delivery areas and fees | In the admin pages, under "Delivery". Do not use names that start with DEMO. |
 
@@ -43,7 +45,7 @@ Each step changes the hosted project and needs the owner's approval. `private` a
 
 | Message | Meaning |
 | --- | --- |
-| `SUPABASE_SECRET_KEY is not filled in` | Step 2 |
+| `SUPABASE_SECRET_KEY` or `AUTH_SECRET is not filled in` | Step 2 |
 | `not permitted to log in`, or `password authentication failed` | Step 1, or a wrong password in `api.env` |
 | `timeout exceeded when trying to connect` | No connection within 3 seconds: the network, or a paused project. Free projects pause when unused. |
 

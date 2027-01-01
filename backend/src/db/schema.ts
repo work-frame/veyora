@@ -34,6 +34,13 @@ interface SessionsTable {
   created_at: Generated<Date>;
 }
 
+interface AdminSignInCodesTable {
+  user_id: string;
+  encrypted_key: Buffer;
+  last_step: number;
+  created_at: Generated<Date>;
+}
+
 interface PasswordResetTokensTable {
   id: Generated<string>;
   user_id: string;
@@ -392,6 +399,7 @@ export interface Schema {
   pending_registrations: PendingRegistrationsTable;
   sessions: SessionsTable;
   password_reset_tokens: PasswordResetTokensTable;
+  admin_sign_in_codes: AdminSignInCodesTable;
   rate_limits: RateLimitsTable;
   categories: CategoriesTable;
   products: ProductsTable;

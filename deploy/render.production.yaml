@@ -1,0 +1,31 @@
+# The API of the real shop on Render. See docs/deployment.md.
+# In Render: New > Blueprint > this repository > Blueprint Path: deploy/render.production.yaml
+# Values with "sync: false" are asked for once and are never written here.
+services:
+  - type: web
+    name: veyora-api
+    runtime: node
+    region: frankfurt
+    # Paid, needs the owner's approval: always on, and allowed to send email.
+    plan: 0.5c-512mb
+    branch: main
+    rootDir: backend
+    autoDeployTrigger: "off" # A person deploys one commit, after its migrations.
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: node dist/server.js
+    healthCheckPath: /health/live
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: 22.23.5 }
+      - { key: HOST, value: 0.0.0.0 } # Render sets PORT itself.
+      - { key: DATABASE_POOL_MAX, value: "5" } # Two versions overlap during a deploy.
+      - { key: DATABASE_URL, sync: false }
+      - { key: AUTH_SECRET, sync: false }
+      - { key: PROXY_SECRET, sync: false }
+      - { key: PUBLIC_ORIGIN, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: ORDER_ALERT_EMAILS, sync: false }
+      - { key: CONTACT_EMAIL, sync: false }

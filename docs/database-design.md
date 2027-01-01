@@ -17,7 +17,8 @@ Implemented in `0002_auth`, and `addresses` in `0008_addresses`.
 | --- | --- | --- |
 | `users` | `email citext`, `password_hash`, `full_name`, `phone`, `role`, `disabled_at` | Unique email. `role` is `customer` or `admin`, default `customer`. Every row has a confirmed email. |
 | `pending_registrations` | `email`, `password_hash`, `full_name`, `phone`, `token_hash`, `expires_at` | Becomes a `users` row when the emailed link is confirmed. Email is deliberately **not** unique. |
-| `sessions` | `token_hash`, `user_id`, `expires_at`, `last_seen_at` | Only the SHA-256 hash is stored. Cascades with the user. |
+| `sessions` | `token_hash`, `user_id`, `expires_at`, `last_seen_at` | Only the SHA-256 hash is stored. The token itself names its account, sealed with a secret outside the database. Cascades with the user. |
+| `admin_sign_in_codes` (0015) | `user_id`, `encrypted_key`, `last_step` | An administrator's second factor. The server's role may only read it and move `last_step` forward. |
 | `password_reset_tokens` | `token_hash`, `user_id`, `expires_at`, `used_at` | Single use. Cascades with the user. |
 | `rate_limits` | `key` (hashed), `count`, `expires_at` | Fixed-window counters. `UNLOGGED`: losing them in a crash is harmless. |
 | `addresses` (0008) | `user_id`, `label`, `recipient_name`, `phone`, `street`, `landmark`, `city`, `state`, `is_default` | Partial unique index: at most one default per user. Cascades with the user. The service keeps exactly one default and at most 20 addresses, locking the user's row (`FOR NO KEY UPDATE`) first. |
@@ -147,6 +148,13 @@ Two checks run when each transaction is saved, and refuse all of it if they fail
 ## Catalogue versions (0013)
 
 `0013_catalogue_versions` adds `version` to `products` and `categories`, raised by trigger with every change, so that an administrator with an outdated page is told instead of overwriting someone else's work. It can be undone at any time.
+
+## Sign-in codes and the check of returned stock (0015)
+
+`0015_sign_in_codes_and_restock_check`, built on 2027-01-01. **Applied only to test databases;** the client demonstration gets it at its next start. Hosted databases need the owner's approval.
+
+- `admin_sign_in_codes`: see `security.md`, "Administrators".
+- 0014 compared what an order says came back with the stock history only when stock moved. So an entry `restocked` without any movement was accepted. A deferred trigger on `order_events` now checks the entry itself: the order is returned, and the units sent and returned agree for each item. The migration refuses to run if such a false entry exists.
 
 ## Returned orders and alerts to the shop (0014)
 

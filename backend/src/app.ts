@@ -6,6 +6,7 @@ import { createErrorHandler, notFoundHandler } from './http/error-handler.ts';
 import { createFrontendRouter } from './http/frontend.ts';
 import { buildOpenApiDocument } from './http/openapi.ts';
 import { requireSameOrigin } from './http/origin-check.ts';
+import { requireProxy } from './http/proxy-check.ts';
 import { createRequestLogger } from './http/request-logger.ts';
 import type { Background } from './lib/background.ts';
 import type { Logger } from './lib/logger.ts';
@@ -18,6 +19,7 @@ import { createCatalogRouter } from './modules/catalog/catalog.routes.ts';
 import { createCheckoutRouter } from './modules/checkout/checkout.routes.ts';
 import { createContactRouter } from './modules/contact/contact.routes.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
+import { AuthKeys } from './modules/auth/keys.ts';
 import { SessionCookie } from './modules/auth/sessions.ts';
 import { createDeliveryRouter } from './modules/delivery/delivery.routes.ts';
 import type { ImageStorage } from './modules/media/image-storage.ts';
@@ -30,7 +32,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from './modules/orders/payment-me
 import { TEST_ORDER_METHOD_ID } from './modules/orders/test-orders.ts';
 
 export interface AppDependencies {
-  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO' | 'ORDER_ALERT_EMAILS' | 'CONTACT_EMAIL'>;
+  env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'PROXY_SECRET' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO' | 'ORDER_ALERT_EMAILS' | 'CONTACT_EMAIL'>;
   logger: Logger;
   db: Database;
   mailer: Mailer;
@@ -45,7 +47,9 @@ export function createApp({ env, logger, db, mailer, background, images, payment
     throw new Error('Test orders are not allowed in production.');
   }
   const app = express();
-  app.set('trust proxy', env.TRUST_PROXY_HOPS);
+  // With a secret, only Vercel gets in, and it writes the first address itself. Otherwise a
+  // number of proxies, counted from the nearest.
+  app.set('trust proxy', env.PROXY_SECRET ? true : env.TRUST_PROXY_HOPS);
 
   // Before helmet, whose API-oriented CSP would block the storefront's images.
   if (env.SERVE_FRONTEND) app.use(createFrontendRouter());
@@ -65,15 +69,17 @@ export function createApp({ env, logger, db, mailer, background, images, payment
   // must be mounted on the app above this router, not inside it.
   const cookie = new SessionCookie(env.PUBLIC_ORIGIN);
   const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS });
+  const keys = new AuthKeys(env.AUTH_SECRET);
   const api = Router();
+  if (env.PROXY_SECRET) api.use(requireProxy(env.PROXY_SECRET, logger));
   api.use(requireSameOrigin(env.PUBLIC_ORIGIN));
   api.use(express.json({ limit: '100kb' }));
-  api.use(loadSession(db, cookie));
+  api.use(loadSession(db, keys, cookie));
   if (env.NODE_ENV !== 'production') {
     const document = buildOpenApiDocument();
     api.get('/openapi.json', (_req, res) => void res.json(document));
   }
-  api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN }, cookie));
+  api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, keys, adminsNeedCodes: env.NODE_ENV === 'production' }, cookie));
   api.use(createCatalogRouter(db, images));
   api.use(createCartRouter(db, images, env.PUBLIC_ORIGIN));
   api.use(createAddressRouter(db));

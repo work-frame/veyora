@@ -32,14 +32,14 @@ test('it upgrades a shop that has orders, touches none of them, and can be undon
     UNION ALL SELECT to_jsonb(r) FROM stock_reservations r UNION ALL SELECT to_jsonb(s) FROM inventory_movements s ORDER BY 1`.execute(db)).rows;
   const before = [await schemaOf(db), await dataOf()];
   const NAME = '0014_returned_orders_and_shop_alerts';
-  assert.deepEqual(await migrateTest(url), [NAME]);
+  assert.deepEqual(await migrateTest(url, { count: 1 }), [NAME]);
   assert.deepEqual(await dataOf(), before[1]);
   const { rows: broken } = await sql`SELECT indexrelid FROM pg_index WHERE NOT indisvalid UNION ALL SELECT oid FROM pg_constraint WHERE NOT convalidated`.execute(db);
   assert.deepEqual(broken, []);
   const upgraded = await schemaOf(db);
   await migrateTest(url, { direction: 'down', count: 1 });
   assert.deepEqual([await schemaOf(db), await dataOf()], before);
-  await migrateTest(url);
+  await migrateTest(url, { count: 1 });
   assert.deepEqual(await schemaOf(db), upgraded);
 
   assert.equal(await apply(db, shipped, 'returned', ADMIN), true);

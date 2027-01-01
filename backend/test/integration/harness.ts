@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { createApp } from '../../src/app.ts';
@@ -7,10 +8,12 @@ import type { Role } from '../../src/db/schema.ts';
 import { Background } from '../../src/lib/background.ts';
 import type { MailMessage } from '../../src/mail/mailer.ts';
 import type { PaymentMethod } from '../../src/modules/orders/payment-methods.ts';
+import { AuthKeys } from '../../src/modules/auth/keys.ts';
 import { hashPassword } from '../../src/modules/auth/passwords.ts';
 import { silentLogger, testEnv, testImages } from '../helpers.ts';
 import { migrateTest } from './migrations.ts';
 
+export const testKeys = new AuthKeys(testEnv.AUTH_SECRET);
 export const PASSWORD = 'correct horse battery';
 
 /** Creates an empty database for one test file, so files can run in parallel. */
@@ -136,7 +139,6 @@ export async function createHarness(name: string, { paymentMethods, env = {} }: 
   const server = createApp({ env: { ...testEnv, ...env }, logger: silentLogger, db: apiDb, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const passwordHash = await hashPassword(PASSWORD);
 
   const harness: Harness = {
     baseUrl,
@@ -146,9 +148,10 @@ export async function createHarness(name: string, { paymentMethods, env = {} }: 
     outbox,
     client: () => new Client(baseUrl),
     async createUser(email, role = 'customer') {
+      const id = randomUUID();
       const row = await db
         .insertInto('users')
-        .values({ email, full_name: 'Test Person', password_hash: passwordHash, role })
+        .values({ email, id, full_name: 'Test Person', password_hash: await hashPassword(testKeys, { kind: 'user', id }, PASSWORD), role })
         .returning('id')
         .executeTakeFirstOrThrow();
       return row.id;

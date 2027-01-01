@@ -67,12 +67,12 @@ export function createAuthRouter(deps: AuthDependencies, cookie: SessionCookie):
   });
 
   router.post('/auth/login', async (req, res) => {
-    const { email, password } = parseInput(loginBody, req.body);
+    const { email, password, code } = parseInput(loginBody, req.body);
     const ip = clientAddress(req.ip);
     await consumeLimit(db, LIMITS.loginIp, ip);
     await consumeLimit(db, LIMITS.loginAccountIp, `${email}\0${ip}`);
     await consumeLimit(db, LIMITS.loginAccount, email);
-    const { user, session } = await auth.login(email, password);
+    const { user, session } = await auth.login(email, password, code);
     await clearLimit(db, LIMITS.loginAccountIp, `${email}\0${ip}`);
     const previous = cookie.read(req);
     if (previous) await revokeSession(db, previous);

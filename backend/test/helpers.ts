@@ -11,6 +11,8 @@ export const silentLogger = createLogger({ LOG_LEVEL: 'silent' });
 
 export const testEnv: AppDependencies['env'] = {
   NODE_ENV: 'test',
+  AUTH_SECRET: 'a secret that only the tests use, and nothing else',
+  PROXY_SECRET: undefined,
   TRUST_PROXY_HOPS: 0,
   PUBLIC_ORIGIN: 'http://veyora.test',
   SERVE_FRONTEND: false,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../../lib/errors.ts';
-import { STORAGE_KEY, type ImageCleaner, type ImageStorage } from './image-storage.ts';
+import { STORAGE_KEY, type ImageCleaner, type ImageStorage, type ImageType } from './image-storage.ts';
 
 const TIMEOUT_MS = 15_000;
 const CONTENT_TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
@@ -42,16 +42,26 @@ const failure = async (what: string, res: Response) =>
 export function createSupabaseImageStorage(settings: SupabaseStorageSettings): ImageStorage {
   const call = createClient(settings);
   const { url, bucket } = settings;
+  const upload = async (key: string, data: Buffer, type: ImageType) => {
+    const res = await call('POST', `/object/${bucket}/${key}`, data, {
+      'content-type': CONTENT_TYPE[type],
+      'cache-control': 'max-age=31536000', // Names are never reused.
+    });
+    if (!res.ok) throw await failure('upload', res);
+  };
   return {
     async save(data, type) {
       const key = `${randomUUID()}.${type}`;
-      const res = await call('POST', `/object/${bucket}/${key}`, data, {
-        'content-type': CONTENT_TYPE[type],
-        'cache-control': 'max-age=31536000', // Names are never reused.
-      });
-      if (!res.ok) throw await failure('upload', res);
+      await upload(key, data, type);
       return key;
     },
+    async read(key) {
+      const res = await call('GET', `/object/${bucket}/${key}`);
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      if (res.status === 400 || res.status === 404) return null; // As in exists().
+      throw await failure('download', res);
+    },
+    putBack: (key, data) => upload(key, data, key.split('.')[1] as ImageType),
     async exists(key) {
       if (!STORAGE_KEY.test(key)) return false;
       const res = await call('HEAD', `/object/${bucket}/${key}`);

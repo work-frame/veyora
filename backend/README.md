@@ -1,6 +1,6 @@
 # Veyora API
 
-Node 22.18+, TypeScript, Express 5, PostgreSQL 17. See `../docs/backend-architecture.md` for the design.
+Node 22 (22.18 or newer), TypeScript, Express 5, PostgreSQL 17. See `../docs/backend-architecture.md` for the design.
 
 ## Run locally
 
@@ -22,6 +22,10 @@ Create the admin account (it prompts for a password of at least 15 characters):
 ```sh
 npm run admin:create -- --email you@example.com --name "Your Name"
 ```
+
+On this computer it can sign in with the password alone. To try the second factor: `npm run admin:codes -- --email you@example.com`. A real server requires it.
+
+Passwords saved before 1 January 2027 no longer work. Reset them by email; the link arrives at the mail catcher.
 
 Optionally load the storefront's 12 **fictional** sample products (needs an admin and an empty catalogue; refuses to run in production):
 
@@ -48,6 +52,8 @@ npm run db:seed:demo-delivery
 | `npm run build` then `npm start` | Compiled server (reads real environment variables, not `.env`) |
 | `npm run db:migrate` | Apply new migrations |
 | `npm run storage:prepare` | Create the image bucket in Supabase Storage, if configured |
+| `npm run admin:codes` | Set up or replace an administrator's sign-in codes |
+| `npm run storage:backup` | Save the pictures in use to a folder, or put them back |
 | `npm run storage:cleanup` | List uploaded images that nothing uses; `-- --apply` sets them aside |
 | `npm run test:supabase` | Test Supabase Storage, local or staging, with the settings in `.env` or the environment |
 | `npm run demo`, `npm run demo:reset` | The client demonstration, in a database of its own: `../docs/demo.md` |

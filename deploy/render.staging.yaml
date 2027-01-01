@@ -1,0 +1,32 @@
+# The API of the staging shop on Render. Invented data only. See docs/deployment.md.
+# In Render: New > Blueprint > this repository > Blueprint Path: deploy/render.staging.yaml
+# Values with "sync: false" are asked for once and are never written here.
+services:
+  - type: web
+    name: veyora-api-staging
+    runtime: node
+    region: frankfurt
+    # Free: sleeps after 15 minutes, and blocks the mail ports 25, 465 and 587. So the
+    # mail catcher for staging must offer port 2525. Never use this plan for the real shop.
+    plan: free
+    branch: main
+    rootDir: backend
+    autoDeployTrigger: "off" # A person deploys one commit, after its migrations.
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: node dist/server.js
+    healthCheckPath: /health/live
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: 22.23.5 }
+      - { key: HOST, value: 0.0.0.0 } # Render sets PORT itself.
+      - { key: DATABASE_POOL_MAX, value: "5" } # Two versions overlap during a deploy.
+      - { key: DATABASE_URL, sync: false }
+      - { key: AUTH_SECRET, sync: false }
+      - { key: PROXY_SECRET, sync: false }
+      - { key: PUBLIC_ORIGIN, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: ORDER_ALERT_EMAILS, sync: false }
+      - { key: CONTACT_EMAIL, sync: false }

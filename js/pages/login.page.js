@@ -58,6 +58,8 @@ async function boot() {
   const form = document.getElementById('login-form');
   const alertEl = document.getElementById('login-alert');
   const submitBtn = document.getElementById('login-submit-btn');
+  const codeField = document.getElementById('login-code-field');
+  const codeInput = document.getElementById('login-code');
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -68,13 +70,14 @@ async function boot() {
     const res = await authService.signIn({
       email: String(data.get('email') || ''),
       password: String(data.get('password') || ''),
+      code: codeField.hidden ? undefined : String(data.get('code') || '').trim(),
     });
 
     submitBtn.classList.remove('is-loading');
     submitBtn.disabled = false;
 
     const fieldErrors = res.error?.fieldErrors || {};
-    for (const key of ['email', 'password']) {
+    for (const key of ['email', 'password', 'code']) {
       const inp = form.querySelector(`[name="${key}"]`);
       const err = document.getElementById(`login-err-${key}`);
       const msg = fieldErrors[key] || '';
@@ -85,6 +88,11 @@ async function boot() {
       }
     }
 
+    if (res.error?.code === 'SIGN_IN_CODE_REQUIRED') {
+      codeField.hidden = false;
+      codeInput.value = '';
+      codeInput.focus();
+    }
     if (!res.ok) {
       alertEl.hidden = false;
       replaceContent(alertEl, res.error?.message || 'Unable to sign in.');

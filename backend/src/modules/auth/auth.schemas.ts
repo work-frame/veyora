@@ -31,15 +31,25 @@ export const registerBody = z.strictObject({
   acceptTerms: z.literal(true, 'Please accept the terms to continue.'),
 });
 export const confirmRegistrationBody = z.strictObject({ token, password });
-export const loginBody = z.strictObject({ email, password });
+export const loginBody = z.strictObject({
+  email,
+  password,
+  /** Only for administrators who have sign-in codes. */
+  code: z.string().transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^\d{6}$/, 'Enter the 6 digits from your authenticator app.')).optional(),
+});
 export const requestResetBody = z.strictObject({ email });
 export const confirmResetBody = z.strictObject({ token, password: newPassword });
 export const updateProfileBody = z.strictObject({ fullName, phone });
 
+const ADMIN_PASSWORD_MIN = 15;
+const adminPasswordHint = `Use at least ${ADMIN_PASSWORD_MIN} characters.`;
+/** Applies wherever an administrator's password is chosen. */
+export const adminPassword = z.string().min(ADMIN_PASSWORD_MIN, adminPasswordHint).max(128, 'Use 128 characters or fewer.');
+
 export const initialAdmin = z.strictObject({
   fullName,
   email,
-  password: z.string().min(15, 'Use at least 15 characters.').max(128, 'Use 128 characters or fewer.'),
+  password: adminPassword,
 });
 
 export const userResponse = z.object({

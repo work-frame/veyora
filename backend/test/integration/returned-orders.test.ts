@@ -123,6 +123,7 @@ test('the database itself refuses returned stock that does not fit the order', a
   const item = await variant(10);
   const { order } = await shipped({ [item.id]: 2 });
   const adminId = (await admin.get('/me')).body.data.id as string;
+  const { sku } = await h.db.selectFrom('product_variants').select('sku').where('id', '=', item.id).executeTakeFirstOrThrow();
   const attempt = (units: number, { event = units, times = 1 } = {}) =>
     h.db.transaction().execute(async (tx) => {
       for (let i = 0; i < times; i += 1) {
@@ -131,7 +132,7 @@ test('the database itself refuses returned stock that does not fit the order', a
           INSERT INTO inventory_movements (variant_id, kind, delta, qty_before, qty_after, reserved_delta, reserved_before, reserved_after, reservation_id, reason, actor_user_id)
           SELECT v.id, 'order_returned', ${units}::int, v.on_hand_qty - ${units}::int, v.on_hand_qty, 0, v.reserved_qty, v.reserved_qty, r.id, 'Forged', ${adminId}::uuid FROM v, r`.execute(tx);
       }
-      if (event > 0) await sql`INSERT INTO order_events (order_id, kind, note, details, actor_kind, actor_user_id) VALUES (${order.id}, 'restocked', 'Forged', ${JSON.stringify({ units: event, items: [] })}, 'administrator', ${adminId})`.execute(tx);
+      if (event > 0) await sql`INSERT INTO order_events (order_id, kind, note, details, actor_kind, actor_user_id) VALUES (${order.id}, 'restocked', 'Forged', ${JSON.stringify({ units: event, items: [{ sku, sent: 2, returned: event }] })}, 'administrator', ${adminId})`.execute(tx);
     });
   await assert.rejects(attempt(1), /Returned stock does not match/, 'the order is still on its way');
   await ok(act(order.id, 'status', RETURNED));
@@ -142,4 +143,23 @@ test('the database itself refuses returned stock that does not fit the order', a
   await attempt(2);
   await assert.rejects(attempt(1), /once_idx/);
   assert.equal(await stock(h.db, item.id), '10/0/10');
+});
+
+test('the history of an order cannot say that units came back when the stock did not move', async () => {
+  const item = await variant(10);
+  const { order } = await shipped({ [item.id]: 2 });
+  const { sku } = await h.db.selectFrom('product_variants').select('sku').where('id', '=', item.id).executeTakeFirstOrThrow();
+  const { id: actor } = await h.db.selectFrom('users').select('id').where('role', '=', 'admin').executeTakeFirstOrThrow();
+  const claim = (details: object) => sql`INSERT INTO order_events (order_id, kind, actor_user_id, actor_kind, note, details)
+    VALUES (${order.id}, 'restocked', ${actor}, 'administrator', 'Checked', ${JSON.stringify(details)})`.execute(h.db);
+  const two = { units: 2, items: [{ sku, sent: 2, returned: 2 }] };
+  await assert.rejects(claim(two), /Returned stock does not match/, 'not returned');
+  await ok(act(order.id, 'status', RETURNED));
+  for (const details of [two, { units: 2, items: [] }, { units: 1, items: [{ sku, sent: 2, returned: 1 }] }]) await assert.rejects(claim(details), /Returned stock does not match/);
+  assert.equal(await stock(h.db, item.id), '8/0/8');
+
+  // The real way still works, and says for each item what came back.
+  const body = { items: [{ variantId: item.id, quantity: 1 }], note: 'One is fit to sell' };
+  await ok(act(order.id, 'restock', body));
+  assert.equal(await stock(h.db, item.id), '9/0/9');
 });

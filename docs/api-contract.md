@@ -44,9 +44,13 @@ Under `/api/v1`:
 | `POST /auth/logout` | Public | 200, always |
 | `GET /auth/session` | Public | 200, `{ user }` or `{ user: null }` |
 | `POST /auth/password-reset` | Public | 202, same answer for any email |
-| `POST /auth/password-reset/confirm` | Emailed token | 200, all sessions ended |
+| `POST /auth/password-reset/confirm` | Emailed token | 200, all sessions ended. An administrator's new password needs 15 characters. |
 | `GET /me`, `PATCH /me` | Signed in | Own profile; name and phone can be changed |
 | `GET /admin/session` | Admin | 401 for visitors, 403 for customers |
+
+`POST /auth/login` takes an optional `code`. An administrator with sign-in codes first gets 401 `SIGN_IN_CODE_REQUIRED`, only after the right password, and sends the same request again with the 6 digits. In production an administrator without codes gets 403.
+
+Behind Vercel, every request without the proxy's secret gets 403: see `deployment.md`.
 
 ### Catalogue (public)
 

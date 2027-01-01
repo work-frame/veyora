@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, beforeEach, test } from 'node:test';
-import { createHarness, PASSWORD } from './harness.ts';
+import { createHarness, PASSWORD, testKeys } from './harness.ts';
 
 const h = await createHarness('password_reset');
 after(() => h.close());
@@ -97,7 +97,7 @@ test('a login that checked the old password cannot outlive a simultaneous reset'
   const id = await h.createUser(email);
   const { sql } = await import('kysely');
   const { hashPassword } = await import('../../src/modules/auth/passwords.ts');
-  const newHash = await hashPassword(NEW_PASSWORD);
+  const newHash = await hashPassword(testKeys, { kind: 'user', id }, NEW_PASSWORD);
 
   let login: Promise<{ status: number }> | undefined;
   await h.db.transaction().execute(async (tx) => {

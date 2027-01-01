@@ -176,7 +176,7 @@ function run(file: string, changes: Record<string, string>): Promise<{ started: 
 test('real servers: only the development server, fully configured, runs with demonstration data', async () => {
   // Their waiting emails must not go anywhere during this test.
   await sql`UPDATE order_emails SET status = 'skipped', finished_at = now() WHERE status = 'due'`.execute(h.db);
-  const production = { NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example' };
+  const production = { NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example', AUTH_SECRET: 'x'.repeat(44), PROXY_SECRET: 'y'.repeat(44) };
   const development = { NODE_ENV: 'development', ALLOW_TEST_ORDERS: 'true' };
   const cases: [string, string, Record<string, string>, RegExp | null][] = [
     ['development', 'dev/server.ts', development, null],
@@ -184,6 +184,8 @@ test('real servers: only the development server, fully configured, runs with dem
     ['development with a remote mail server', 'dev/server.ts', { ...development, SMTP_URL: 'smtp://mail.example:587' }, /mail catcher/],
     ['development server in production', 'dev/server.ts', production, /This is the development server/],
     ['production', 'server.ts', production, /holds test orders or demonstration/],
+    ['production without its secrets', 'server.ts', { NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example' }, /AUTH_SECRET is required/],
+    ['production that anyone could call directly', 'server.ts', { ...production, PROXY_SECRET: '' }, /PROXY_SECRET is required/],
     ['production with the setting', 'server.ts', { ...production, ALLOW_TEST_ORDERS: 'true' }, /is for development only/],
     ['real server, NODE_ENV forgotten', 'server.ts', {}, /holds test orders or demonstration/],
     ['real server with development settings', 'server.ts', development, /only with the development server/],

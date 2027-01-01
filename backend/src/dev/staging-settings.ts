@@ -20,6 +20,7 @@ export function stagingSettings(source: Record<string, string | undefined>, cert
   for (const name of ['SUPABASE_URL', 'SUPABASE_SECRET_KEY']) {
     if (!source[name] || source[name].includes('<')) problems.push(`${name} is not filled in`);
   }
+  if (!source.AUTH_SECRET || source.AUTH_SECRET.includes('<')) problems.push('AUTH_SECRET is not filled in');
   // Images and orders of two projects must never mix.
   const project = url?.username.split('.')[1] ?? /^db\.([a-z]+)\.supabase\.co$/.exec(url?.hostname ?? '')?.[1]; // Through the pooler, or directly.
   if (project && source.SUPABASE_URL && !source.SUPABASE_URL.includes('<') && source.SUPABASE_URL !== `https://${project}.supabase.co`) {
@@ -29,6 +30,7 @@ export function stagingSettings(source: Record<string, string | undefined>, cert
   return {
     SUPABASE_URL: source.SUPABASE_URL,
     SUPABASE_SECRET_KEY: source.SUPABASE_SECRET_KEY,
+    AUTH_SECRET: source.AUTH_SECRET,
     DATABASE_URL: url?.href,
     DATABASE_POOL_MAX: '5',
     NODE_ENV: 'development',

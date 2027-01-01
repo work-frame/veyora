@@ -45,17 +45,17 @@ If two people change the same thing at once, the second is told and nothing is o
 | 5 | Terms of use, privacy policy, and returns and refund policy, checked by a lawyer | Opening. Registration still says "draft terms". |
 | 6 | If a parcel is refused: how many attempts, and who bears the cost? The software records what happens and charges nobody. | Opening |
 | 7 | How the courier collects (cash, transfer, card), and a highest order value, if you want one | Opening. A limit is not built. |
-| 8 | Domain name; accounts for email sending, hosting, Cloudflare and Supabase, in your name | Opening |
+| 8 | Domain name; accounts for email sending, Vercel, Render and Supabase, in your name. The shop can start without a domain, but emails may then land in spam. | Opening |
 | 9 | Does the delivery fee include VAT? How long are orders and customers' details kept? | Your accountant and adviser |
 
 ## Before the public opening
 
 1. Your answers above.
-2. The separate database for the real shop, the server and the domain: `deployment.md`.
+2. The separate database for the real shop, and the paid plans on Vercel and Render: `deployment.md`.
 3. A full test at the real address, also on real phones and in Safari, and with the real email service.
-4. Daily backups, and one rehearsed restore.
+4. Daily backups of the database and the pictures, and one rehearsed restore.
 5. A decision about the risks in `security.md`, "Accepted risk". They were accepted for tests only.
 
 ## For the technical team
 
-Setup: `../backend/README.md`. Environment variables: `../backend/.env.example` and `../deploy/api.env.example`. Hosted test database: `staging.md`. What is tested and what is open: `../project.md`.
+Setup: `../backend/README.md`. Environment variables: `../backend/.env.example` and `../deploy/render.env.example`, `../deploy/vercel.env.example`. Hosted test database: `staging.md`. What is tested and what is open: `../project.md`.

@@ -10,7 +10,7 @@ import { migrate } from '../db/migrate.ts';
 import { createLogger } from '../lib/logger.ts';
 import { PAYMENT_METHODS } from '../modules/orders/payment-methods.ts';
 import { startServer } from '../start.ts';
-import { DEMO_LOGINS, prepareDemo } from './client-demo-data.ts';
+import { DEMO_LOGINS, prepareDemo, renewDemoPasswords } from './client-demo-data.ts';
 
 /** Never another name: --reset deletes it. */
 const DATABASE = 'veyora_client_demo';
@@ -82,6 +82,16 @@ try {
     await client.connect();
     await client.query(`COMMENT ON DATABASE ${DATABASE} IS 'ready'`);
     await client.end();
+  }
+  else {
+    // Prepared by an earlier version, perhaps: brings it up to date and keeps everything in it.
+    await migrate(owner, createLogger(env));
+    const db = createDatabase({ DATABASE_URL: owner, DATABASE_POOL_MAX: 1 }, createLogger(env));
+    try {
+      await renewDemoPasswords(db, env);
+    } finally {
+      await db.destroy();
+    }
   }
   if (reset) console.log('The demonstration is prepared again. Start it with: npm run demo');
   else {
