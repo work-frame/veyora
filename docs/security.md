@@ -195,3 +195,14 @@ Orders, delivery, products and categories refuse a change based on an outdated p
 ## Mock code
 
 No page uses mock data in normal operation. What is left in `js/mock/` serves the offline preview and the sample catalogue. Mock data that earlier versions left in the browser, including typed contact messages, is deleted.
+
+## Accepted risk: existing admin accounts
+
+Accepted for staging on 1 January 2027. Review before launch.
+
+Someone who controls the API server, or holds the `veyora_api` database password, can change an
+existing administrator's password hash or create a session, and so act as that administrator. The
+server needs these rights for sign-in and password changes. It still cannot write `users.role` or
+`users.disabled_at`, so it cannot promote an account.
+
+Staging rules: test data only, no real customer details, and an administrator password used nowhere else.
