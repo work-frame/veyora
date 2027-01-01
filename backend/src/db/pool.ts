@@ -26,6 +26,7 @@ export function createDatabase(
     idle_in_transaction_session_timeout: 15_000,
   });
   // Without a listener, losing an idle connection would crash the process.
-  pool.on('error', (err) => logger.error({ err }, 'Idle database connection failed'));
+  // Not the error itself: pg attaches the whole connection to it.
+  pool.on('error', (err: Error & { code?: string }) => logger.error({ code: err.code, reason: err.message }, 'Idle database connection failed'));
   return new Kysely<Schema>({ dialect: new PostgresDialect({ pool }) });
 }

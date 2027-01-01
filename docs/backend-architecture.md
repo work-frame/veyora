@@ -1,6 +1,6 @@
 # Veyora Backend Architecture
 
-Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; migrations 0001 to 0013 are applied to the local development database only, because no staging or production database has been configured. Phase 6 is outlined. Last updated 2027-01-01.
+Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; migrations 0001 to 0013 are applied to the local development database and to staging. No production database exists. Phase 6 is outlined. Last updated 2027-01-01.
 
 ## Shape
 

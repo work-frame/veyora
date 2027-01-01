@@ -7,15 +7,19 @@
 # Everything is restored, or nothing. Afterwards give veyora_api a password, as in
 # docs/deployment.md, and point the server at the new database.
 set -eu
-: "${DATABASE_URL:?Set DATABASE_URL to the address of the owner of the new database}"
+# The address holds a password, so it must not become an argument, which everyone can see.
+if [ -z "${VEYORA_DATABASE_SET:-}" ]; then
+  : "${DATABASE_URL:?Set DATABASE_URL to the address of the owner of the new database}"
+  exec node "$(dirname "$0")/with-database.mjs" sh "$0" "$@"
+fi
 file=${1:?Name the backup file}
 if [ -f "$file.sha256" ]; then (cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256"); else echo "No checksum beside the file: not checked."; fi
 
-tables=$(psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
+tables=$(psql -X -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
 if [ "$tables" != 0 ]; then echo "This database already has $tables tables. Restore into an empty one." >&2; exit 1; fi
 
 # What a backup of one schema leaves out.
-psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA public;
 DO $$ BEGIN CREATE ROLE veyora_api NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 SQL
@@ -24,10 +28,10 @@ SQL
 list=$(mktemp)
 trap 'rm -f "$list"' EXIT
 pg_restore --list "$file" | grep -v -E ' SCHEMA - public |COMMENT - SCHEMA public |DEFAULT ACL ' > "$list"
-pg_restore --no-owner --single-transaction --exit-on-error --use-list="$list" --dbname="$DATABASE_URL" "$file"
+pg_restore --no-owner --single-transaction --exit-on-error --use-list="$list" --dbname="$PGDATABASE" "$file"
 
 # A new project may give Supabase's public roles rights on every new table. Migration 0012 took them away.
-psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 DECLARE name text;
 BEGIN
@@ -39,4 +43,4 @@ BEGIN
   END LOOP;
 END $$;
 SQL
-psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c "SELECT 'Restored: ' || (SELECT count(*) FROM orders) || ' orders, ' || (SELECT count(*) FROM products) || ' products, ' || (SELECT count(*) FROM users) || ' accounts. Newest migration: ' || (SELECT max(name) FROM schema_migrations)"
+psql -X -At -v ON_ERROR_STOP=1 -c "SELECT 'Restored: ' || (SELECT count(*) FROM orders) || ' orders, ' || (SELECT count(*) FROM products) || ' products, ' || (SELECT count(*) FROM users) || ' accounts. Newest migration: ' || (SELECT max(name) FROM schema_migrations)"

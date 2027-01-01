@@ -35,7 +35,7 @@ export interface AppDependencies {
   mailer: Mailer;
   background: Background;
   images: ImageStorage;
-  /** Only tests and the development server pass this. Otherwise the approved list applies, which is still empty. */
+  /** Only tests and the development server pass this. Otherwise the approved list applies. */
   paymentMethods?: readonly PaymentMethod[];
 }
 

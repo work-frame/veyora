@@ -1,6 +1,6 @@
 # Veyora Database Design
 
-Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders`, `0010_order_access_and_emails`, `0011_order_management`, `0012_restricted_api_role` and `0013_catalogue_versions` are implemented and applied to the local development database (0012 and 0013 on 2027-01-01). No staging or production database has been configured. Everything else is a **proposal**.
+Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders`, `0010_order_access_and_emails`, `0011_order_management`, `0012_restricted_api_role` and `0013_catalogue_versions` are implemented and applied to the local development database (0012 and 0013 on 2027-01-01) and to staging. No production database exists. Everything else is a **proposal**.
 
 ## Conventions
 

@@ -10,6 +10,15 @@ export const notFoundHandler: RequestHandler = () => {
 /** Text PostgreSQL cannot store, such as a NUL character. */
 const UNSTORABLE_TEXT = new Set(['22021', '22P05']);
 
+/**
+ * Only failures to connect: nothing can have been saved. A connection lost in the
+ * middle of a request is different, because its outcome is unknown.
+ */
+const isUnreachableDatabase = (err: unknown) =>
+  err instanceof Error
+  && (('code' in err && ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', '53300', '57P03'].includes(String(err.code)))
+    || err.message === 'timeout exceeded when trying to connect');
+
 /** Translates client errors raised by Express and its body parsers. */
 function fromHttpError(err: unknown): AppError | null {
   if (typeof err !== 'object' || err === null) return null;
@@ -35,6 +44,11 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
     if (known) {
       if (known.cause) logger.warn({ err: known.cause, requestId: req.id }, known.message);
       sendError(res, known);
+      return;
+    }
+    if (isUnreachableDatabase(err)) {
+      logger.error({ err, requestId: req.id }, 'The database cannot be reached');
+      sendError(res, new AppError('SERVICE_UNAVAILABLE', 'The shop cannot be reached right now. Please try again in a moment.'));
       return;
     }
     logger.error({ err, requestId: req.id }, 'Unhandled request error');

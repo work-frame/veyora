@@ -17,7 +17,38 @@
 | 1 January | Staging database and images; deployment files and content security policy; upload clean-up; contact details; warnings when two administrators edit the same product; payment method, if approved | Email service, domain, real contact details, delivery areas and fees |
 | 2 January | Full QA on staging in Firefox and Chrome, phone and desktop; restore rehearsal; final documents; deployment after approval | Final approval to push and deploy; real products and photos |
 
-**1 January:** the whole shop was rehearsed again on the compiled server with a new database; see [`docs/handover.md`](docs/handover.md) for results and what the owner must supply. Supabase staging, email, server and domain still do not exist.
+### Tracker, 1 January 2027, afternoon
+
+**Completed**
+
+- The whole shop, rehearsed on the compiled server with a new local database: [`docs/handover.md`](docs/handover.md)
+- Staging database: migrations 0001 to 0013, Row Level Security, restricted role with a password. Verified with read-only queries.
+- `npm run staging`: the shop on this computer with the staging database. Tested only against a local stand-in, with 55 browser checks: [`docs/staging.md`](docs/staging.md)
+- The owner's password no longer appears in process arguments, in the documented commands or in backup and restore
+- An unreachable database now gives 503 instead of 500, readiness no longer waits for ever, and a lost connection is logged without its details
+
+**In progress:** connecting the shop to staging. It waits for the approval below.
+
+| Waiting for the owner | Blocks the staging demonstration | Blocks the launch |
+| --- | --- | --- |
+| Approval to let `veyora_api` sign in | **Yes** | Yes, again for the real project |
+| Approval to create image buckets, an administrator and sample products on staging | **Yes** | – |
+| Delivery areas, methods, fees and days (D5b to D5d) | **Yes**; invented ones would do | **Yes** |
+| Email service (D7) | No: mail catcher | **Yes** |
+| Refused parcels (D32) | No | **Yes** |
+| Who is told about new orders (D13) | No | **Yes** |
+| Whether the contact page gets a form, and who receives the messages | No: the page has none and says so | No, if contact details are given |
+| Contact details; terms, privacy and returns texts (D24) | No: the pages say they will follow | **Yes** |
+| How the courier collects, highest order value (D33) | No | **Yes** |
+| Server, domain and Cloudflare tunnel | No | **Yes** |
+| Real products, prices, pictures and stock | No | **Yes** |
+
+**Security risks that remain**
+
+- Whoever has the password of `veyora_api` can take over an existing administrator. Accepted for staging, to be reviewed before launch: `docs/security.md`.
+- Product images are public to anyone with their address. Accepted for staging.
+- The repository on GitHub is public, with all internal documents.
+- Two moderate advisories in the migration tool, which the running shop does not use.
 
 **1. Implemented and tested** (evening of 31 December)
 
@@ -36,10 +67,10 @@
 | --- | --- |
 | Hosting (`deploy/`): containers, Cloudflare Tunnel, visitor addresses, caching headers, versions and going back | Rehearsed on this computer with a stand-in for the tunnel: forged addresses had no effect, and going back to an earlier version worked. **No real tunnel, zone, server or domain yet.** What only staging can show is listed in `docs/origin-security.md`. |
 | Emails | Every message read in a local mail catcher. Not through a real provider. |
-| Supabase | Hosted project, session pooler, its certificate and speed are untested |
+| Supabase | The hosted database and its certificate are verified. The shop itself has not used it yet, nor the pooler with the restricted role, nor the hosted storage. |
 | Safari and real phones | Not tested |
 
-**3. Waiting for the owner's accounts:** Supabase staging project (steps in `docs/deployment.md`), server, domain in Cloudflare with a tunnel, email service.
+**3. Waiting for the owner's accounts:** server, domain in Cloudflare with a tunnel, email service.
 
 **4. Waiting for a business decision:** refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
 
@@ -69,7 +100,7 @@ How it was applied: a fresh backup (`~/veyora-backups/veyora-dev-before-0011-202
 
 **Demonstration:** prepared on 2026-12-31 on the local development database, see [`docs/demo.md`](docs/demo.md). A verified backup was made before and after. The complete customer, guest and administrator walk passed there in Firefox. The production build refuses to start on this database.
 
-**Exact next action:** see the delivery plan above. Migrations 0012 and 0013 were applied on 2027-01-01, with the owner's approval, to the local development database only (`veyora` at `127.0.0.1:5433`), which still holds the demonstration. No staging or production database exists, so they are applied nowhere else.
+**Exact next action:** see the delivery plan above. Migrations 0012 and 0013 were applied on 2027-01-01, with the owner's approval, to the local development database only (`veyora` at `127.0.0.1:5433`), which still holds the demonstration. Later that day all 13 migrations were applied to the staging database too. No production database exists.
 
 How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.dump`, with checksum) was restored into a separate local database, where the schema and all 26 tables were identical to the original. Then 0012 and 0013 were applied and checked one at a time. Users, products, categories, stock and orders were unchanged. Afterwards admin login, the product and category forms, the order list and storefront browsing worked on the demonstration database; saving edits, and refusing outdated ones, was checked on an identical temporary copy.
 
@@ -176,12 +207,12 @@ How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.
 - `0009_orders`: applied to the local development database on 2026-12-27. Everything an order keeps, and `order_events`.
 - `0010_order_access_and_emails`: applied to the local development database on 2026-12-27. `order_access`, `order_emails`, and the event `cancel_requested`.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
-- `0012_restricted_api_role`: applied to the local development database on 2027-01-01, and nowhere else. The role `veyora_api` for the server, and Row Level Security on every table.
-- `0013_catalogue_versions`: applied to the local development database on 2027-01-01, and nowhere else. `version` on products and categories, against overwriting another administrator's edit.
+- `0012_restricted_api_role`: applied to the local development database and to staging on 2027-01-01. The role `veyora_api` for the server, and Row Level Security on every table.
+- `0013_catalogue_versions`: applied to the local development database and to staging on 2027-01-01. `version` on products and categories, against overwriting another administrator's edit.
 
 ### Tests
 
-Latest run, 2027-01-01, after migrations 0012 and 0013 were applied to the local development database: integration 294 of 294 (PostgreSQL 17, temporary databases), backend unit 25 of 25.
+Latest run, 2027-01-01, after migrations 0012 and 0013 were applied to the local development database: integration 297 of 297 (PostgreSQL 17, temporary databases), backend unit 34 of 34, frontend and scripts 23 of 23.
 
 Earlier full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 16 of 16, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 
@@ -237,11 +268,11 @@ Both need their own design and approval. See `docs/delivery-design.md`, section 
 
 ### Unfinished operations
 
-On 2027-01-01, with the owner's approval, `main` was pushed to `work-frame/veyora` up to `55c7cdc`. Every later push needs the owner's approval too. Nothing is deployed, and no staging, production, Cloudflare or DNS setting has been changed. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. The development database has a demonstration admin, a demonstration customer, 13 sample products and 3 test orders.
+On 2027-01-01, with the owner's approval, `main` was pushed to `work-frame/veyora` up to `55c7cdc`. Every later push needs the owner's approval too. Nothing is deployed, and no production, Cloudflare or DNS setting has been changed. Stop the local PostgreSQL and mail-catcher containers with `npm run db:stop` in `backend/`. The development database has a demonstration admin, a demonstration customer, 13 sample products and 3 test orders.
 
 ### Documentation
 
-[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Origin security](docs/origin-security.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md) · [Handover](docs/handover.md)
+[Architecture](docs/backend-architecture.md) · [Database](docs/database-design.md) · [API](docs/api-contract.md) · [Checkout design](docs/checkout-design.md) · [Delivery design](docs/delivery-design.md) · [Security](docs/security.md) · [Frontend integration](docs/frontend-integration.md) · [Deployment](docs/deployment.md) · [Origin security](docs/origin-security.md) · [Running the backend](backend/README.md) · [Demonstration](docs/demo.md) · [Staging](docs/staging.md) · [Handover](docs/handover.md)
 
 ---
 

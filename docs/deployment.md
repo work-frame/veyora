@@ -1,6 +1,6 @@
 # Deployment
 
-Nothing is deployed. The approved architecture (2026-12-31) is one conventional Node.js server for the frontend and the Express API, with Cloudflare in front and Supabase behind for the database and images. The server, the domain, the Cloudflare zone and the Supabase projects do not exist yet. Phase 10 completes this document. Local setup is in `backend/README.md`.
+Nothing is deployed. The staging database exists (`staging.md`); the server, the domain, the Cloudflare zone and the project for the real shop do not. The approved architecture (2026-12-31) is one conventional Node.js server for the frontend and the Express API, with Cloudflare in front and Supabase behind for the database and images. Phase 10 completes this document. Local setup is in `backend/README.md`.
 
 ## Build and start
 
@@ -63,23 +63,23 @@ private="$HOME/veyora-private/$project"
    | `api.env` | For the server. Its `DATABASE_URL` comes in step 10; its `sslrootcert` stays as in the example |
    | `tunnel.env` | For the server, see "Once, on the server" |
 
-   Write each value as it is, **without quotation marks** and with nothing after it. Inside an address, percent-encode special characters in passwords, such as `%40` for `@` and `%23` for `#` (`$` may stay). **Never load these files with `source` or `.`:** the shell would cut an address at its `&`. The commands here read them safely:
+   Write each value as it is, **without quotation marks** and with nothing after it. Inside an address, percent-encode special characters in passwords, such as `%40` for `@` and `%23` for `#` (`$` may stay). **Never load these files with `source` or `.`:** the shell would cut an address at its `&`. The commands here read them safely. `owner` runs a PostgreSQL tool as the owner. The password reaches it through its environment; as an argument, every user of the computer could see it:
 
 ```sh
-owner() { sed -n 's/^DATABASE_URL=//p' "$private/owner.env"; }
+owner() { node --env-file="$private/owner.env" deploy/with-database.mjs "$@"; }
 (cd backend && npm ci && npm run build)
 ```
 
 8. **The initial migration.** This is the moment at which an empty database gets all its tables. Have the list of files approved by the owner first. The first number must be 0.
 
 ```sh
-psql "$(owner)" -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
+owner psql -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
 ls backend/migrations
 node --env-file="$private/owner.env" backend/dist/db/migrate-cli.js
-psql "$(owner)" -At -c 'SELECT name FROM schema_migrations ORDER BY name'
+owner psql -At -c 'SELECT name FROM schema_migrations ORDER BY name'
 ```
 
-9. Give the server's role a long random password: `psql "$(owner)"`, then `ALTER ROLE veyora_api LOGIN;` and `\password veyora_api`. The prompt keeps it out of the history.
+9. Give the server's role a long random password, and only then let it sign in. Start `owner psql` and enter `\password veyora_api`: the prompt keeps the password out of the history, and only a value made from it is sent. Then, **after the owner's approval,** `ALTER ROLE veyora_api LOGIN;`. From that moment, whoever has this password can change an administrator's password hash: see "Accepted risk" in `security.md`. To close the door again: `ALTER ROLE veyora_api NOLOGIN;`, which does not end open connections.
 10. In `api.env`, `DATABASE_URL` is the same address with the user `veyora_api` (through the pooler: `veyora_api.<project>`) and that password.
 11. Prepare the storage for images:
 
@@ -170,7 +170,7 @@ version=$(git log -1 --format=%cd --date=format:%Y%m%d)-$(git rev-parse --short=
 node deploy/check-launch.mjs                                      # must say that the storefront is ready
 git diff --stat "${old##*-}" HEAD -- backend/migrations           # new migrations
 git diff --stat "${old##*-}" HEAD -- deploy/compose.yaml deploy/compose.direct.yaml deploy/switch.sh
-psql "$(owner)" -At -c 'SELECT name FROM schema_migrations ORDER BY name'
+owner psql -At -c 'SELECT name FROM schema_migrations ORDER BY name'
 ```
 
 **2. Decide about the database, before touching anything**
@@ -206,7 +206,7 @@ Then back up and check the backup, as described in "Backup and restore". Do not 
 ```sh
 (cd backend && npm ci && npm run build)
 node --env-file="$private/owner.env" backend/dist/db/migrate-cli.js
-psql "$(owner)" -At -c 'SELECT name FROM schema_migrations ORDER BY name'
+owner psql -At -c 'SELECT name FROM schema_migrations ORDER BY name'
 ```
 
 This applies **every** migration of the commit that is still missing, in the order of their numbers. So the commit must hold none that is not approved. If nothing is missing, it says "Database is up to date" and changes nothing. If it reports an error, stop here and do not switch. A version that was stopped may be started again, with `switch.sh`, only if the list shows that nothing was applied, or if it is known to work with what was.
@@ -333,7 +333,7 @@ Once for each database, in step 12 of "Supabase". It works only while no admin e
 With `private` and `owner` set as in "Supabase", on the development computer. Needs the PostgreSQL client tools, version 17 or newer.
 
 ```sh
-DATABASE_URL="$(owner)" deploy/backup.sh "$private/backups"
+owner deploy/backup.sh "$private/backups"
 ```
 
 ### Checking a backup
@@ -352,7 +352,7 @@ password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
 docker run -d --rm --name veyora-restore-check --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD="$password" -p 127.0.0.1:55432:5432 postgres:17
 until docker exec veyora-restore-check pg_isready -q -h 127.0.0.1; do sleep 1; done
 DATABASE_URL="postgresql://postgres:$password@127.0.0.1:55432/postgres" deploy/restore.sh "$file"
-psql "$(owner)" -At -c "SELECT (SELECT count(*) FROM orders) || ' orders, ' || (SELECT count(*) FROM products) || ' products, ' || (SELECT count(*) FROM users) || ' accounts. Newest migration: ' || (SELECT max(name) FROM schema_migrations)"
+owner psql -At -c "SELECT (SELECT count(*) FROM orders) || ' orders, ' || (SELECT count(*) FROM products) || ' products, ' || (SELECT count(*) FROM users) || ' accounts. Newest migration: ' || (SELECT max(name) FROM schema_migrations)"
 ```
 
 The last two commands print the same numbers, unless somebody ordered or registered in between. **Then delete the copy at once, also if the check failed,** and wait for the last line:

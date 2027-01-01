@@ -19,7 +19,7 @@ On the compiled server, a new database with all 13 migrations, the restricted da
 
 | # | What | Why |
 | --- | --- | --- |
-| 1 | Supabase project, email service, server and domain | `deployment.md`. Without email nobody can register or get an order link. |
+| 1 | Supabase project for the real shop, email service, server and domain | Staging exists: `staging.md`. For the rest see `deployment.md`. Without email nobody can register or get an order link. |
 | 2 | Delivery areas, methods, fees and days (D5b to D5d) | Without them nobody can order. Entered under "Delivery". |
 | 3 | Refused parcels (D32) | **Such an order stays "Shipped" for ever and its stock is not returned.** The status must be built after the decision. |
 | 4 | Who is told about new orders (D13) | **Nobody is told today.** Someone must look at the order list. |

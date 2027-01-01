@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import express from 'express';
 import { sql } from 'kysely';
 import { createApp } from '../../src/app.ts';
 import { createDatabase } from '../../src/db/pool.ts';
 import { Background } from '../../src/lib/background.ts';
+import { createHealthRouter } from '../../src/modules/health/health.routes.ts';
+import { createErrorHandler } from '../../src/http/error-handler.ts';
 import { silentLogger, testEnv, testImages, withServer } from '../helpers.ts';
 import { createTestDatabase } from './harness.ts';
 import { migrateTest } from './migrations.ts';
@@ -56,4 +59,18 @@ test('readiness succeeds against a real database', () => {
   return withServer(app, async (url) => {
     assert.equal((await fetch(`${url}/health/ready`)).status, 200);
   });
+});
+
+test('readiness does not wait for ever for a database that does not answer', async () => {
+  const busy = createDatabase({ DATABASE_URL: databaseUrl, DATABASE_POOL_MAX: 1 }, silentLogger);
+  const sleeping = sql`SELECT pg_sleep(1.5)`.execute(busy);
+  const app = express().use(createHealthRouter(busy, silentLogger, 100)).use(createErrorHandler(silentLogger));
+  await withServer(app, async (url) => {
+    const started = Date.now();
+    assert.equal((await fetch(`${url}/ready`)).status, 503);
+    assert.ok(Date.now() - started < 1_000);
+    await sleeping;
+    assert.equal((await fetch(`${url}/ready`)).status, 200, 'and recovers by itself');
+  });
+  await busy.destroy();
 });

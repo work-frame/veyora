@@ -40,6 +40,29 @@ test('readiness returns 503 without leaking the cause', () =>
     assert.ok(!/ECONNREFUSED|127\.0\.0\.1/.test(body));
   }));
 
+test('an unreachable database is a temporary failure, without leaking the cause', () =>
+  withServer(app, async (url) => {
+    const res = await fetch(`${url}/api/v1/products`);
+    const body = await res.text();
+    assert.equal(res.status, 503);
+    assert.equal(JSON.parse(body).error.code, 'SERVICE_UNAVAILABLE');
+    assert.ok(!/ECONNREFUSED|127\.0\.0\.1/.test(body));
+  }));
+
+test('no failure to connect writes the password or the address of the database to the log', async () => {
+  let log = '';
+  const logger = pino(new Writable({ write: (chunk, _encoding, done) => { log += chunk; done(); } }));
+  const db = createDatabase({ DATABASE_URL: 'postgresql://x:hunter2@127.0.0.1:1/x', DATABASE_POOL_MAX: 1 }, logger);
+  const failing = createApp({ env: testEnv, logger, db, mailer: { send: async () => {} }, background: new Background(logger), images: testImages });
+  await withServer(failing, async (url) => {
+    await fetch(`${url}/health/ready`);
+    await fetch(`${url}/api/v1/products`);
+  });
+  assert.match(log, /Readiness check failed/);
+  assert.match(log, /The database cannot be reached/);
+  assert.ok(!/hunter2|postgresql:|connectionParameters|secretKey/.test(log));
+});
+
 test('unknown routes return the standard error envelope and safe headers', () =>
   withServer(app, async (url) => {
     const res = await fetch(`${url}/nope`);
