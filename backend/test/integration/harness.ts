@@ -125,7 +125,7 @@ export interface Harness {
 }
 
 /** Without payment methods, the shop's own list applies. */
-export async function createHarness(name: string, { paymentMethods }: { paymentMethods?: PaymentMethod[] } = {}): Promise<Harness> {
+export async function createHarness(name: string, { paymentMethods, env = {} }: { paymentMethods?: PaymentMethod[]; env?: Partial<typeof testEnv> } = {}): Promise<Harness> {
   const databaseUrl = await createTestDatabase(name);
   await migrateTest(databaseUrl);
   const db = createDatabase({ DATABASE_URL: databaseUrl, DATABASE_POOL_MAX: 10 }, silentLogger);
@@ -133,7 +133,7 @@ export async function createHarness(name: string, { paymentMethods }: { paymentM
   const background = new Background(silentLogger);
   const outbox: MailMessage[] = [];
   const mailer = { send: async (message: MailMessage) => void outbox.push(message) };
-  const server = createApp({ env: testEnv, logger: silentLogger, db: apiDb, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
+  const server = createApp({ env: { ...testEnv, ...env }, logger: silentLogger, db: apiDb, mailer, background, images: testImages, ...(paymentMethods ? { paymentMethods } : {}) }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const passwordHash = await hashPassword(PASSWORD);

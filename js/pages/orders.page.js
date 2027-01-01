@@ -85,6 +85,7 @@ async function renderOrders() {
       ['shipped', 'Shipped'],
       ['delivered', 'Delivered'],
       ['cancelled', 'Cancelled'],
+      ['returned', 'Returned'],
     ].map(([val, label]) =>
       el(
         'button',

@@ -123,7 +123,7 @@ function createDeliverySection(order) {
     el('p', { className: 'text-sm text-secondary' }, formatAddress(order.shippingAddressSnapshot)),
     el('p', { className: 'text-xs text-muted' }, phoneAndEmail),
     el('p', { className: 'text-xs text-secondary' }, `${order.deliveryMethod}, to ${delivery.areaName}`),
-    order.status === 'cancelled' ? null : el('p', { className: 'text-xs text-secondary' }, `Estimated ${formatDays(delivery.minDays, delivery.maxDays)} after your order is confirmed. This is an estimate, not a guarantee.`),
+    ['cancelled', 'returned'].includes(order.status) ? null : el('p', { className: 'text-xs text-secondary' }, `Estimated ${formatDays(delivery.minDays, delivery.maxDays)} after your order is confirmed. This is an estimate, not a guarantee.`),
     order.deliveryArrangements.map((change) =>
       el(
         'div',
@@ -176,7 +176,7 @@ function createItemsSection(order) {
 function createNotices(order) {
   const guest = isGuestView(order);
   return [
-    justPlaced && order.status !== 'cancelled'
+    justPlaced && !['cancelled', 'returned'].includes(order.status)
       ? el(
           'div',
           { className: 'alert alert--success', role: 'status' },
@@ -193,6 +193,7 @@ function createNotices(order) {
           `Nothing has been paid yet. You pay ${formatNaira(order.totalKobo)} when your parcel arrives.${order.status === 'pending' ? ' We confirm your order before we send it.' : ''}`
         )
       : null,
+    order.status === 'returned' ? el('div', { className: 'alert alert--info' }, 'Nothing was paid for this order. If you still want these products, please place a new one.') : null,
     order.status === 'cancelled' && order.cancelReason ? el('div', { className: 'alert alert--info' }, CANCEL_REASONS[order.cancelReason]) : null,
     order.status === 'pending' && order.expiresAt
       ? el('div', { className: 'alert alert--warning' }, `This order is not paid yet. Without payment by ${formatDateTime(order.expiresAt)}, it is cancelled.`)

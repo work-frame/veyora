@@ -111,10 +111,11 @@ test('from every state, exactly the permitted changes are accepted', async () =>
     ['pay on delivery, preparing', order(true, 'acceptedForPayOnDelivery', processing), 'committed',
       ['processing paid committed', 'shipped unpaid fulfilled', 'shipped paid fulfilled', 'cancelled unpaid released by administrator']],
     ['pay on delivery, dispatched', order(true, 'acceptedForPayOnDelivery', processing, 'dispatched'), 'fulfilled',
-      ['shipped paid fulfilled', 'delivered unpaid fulfilled', 'delivered paid fulfilled']],
+      ['shipped paid fulfilled', 'delivered unpaid fulfilled', 'delivered paid fulfilled', 'returned unpaid fulfilled']],
+    ['pay on delivery, returned', order(true, 'acceptedForPayOnDelivery', processing, 'dispatched', 'returned'), 'fulfilled', []],
   ];
 
-  const statuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+  const statuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
   const payments = ['unpaid', 'pending', 'failed', 'paid', 'refund_due', 'refund_pending', 'refunded'];
   const reasons = ['customer', 'administrator', 'expired', 'provider_refund'];
   let tried = 0;
@@ -136,7 +137,7 @@ test('from every state, exactly the permitted changes are accepted', async () =>
     }
     assert.deepEqual(accepted.sort(), permitted.sort(), name);
   }
-  assert.equal(tried, 18 * (5 * 7 * 4 + 7 * 4 * 4) - 18);
+  assert.equal(tried, 19 * (6 * 7 * 4 + 7 * 4 * 4) - 19);
 });
 
 test('forged, partial and contradictory changes are refused', async () => {

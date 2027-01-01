@@ -17,31 +17,35 @@
 | 1 January | Staging database and images; deployment files and content security policy; upload clean-up; contact details; warnings when two administrators edit the same product; payment method, if approved | Email service, domain, real contact details, delivery areas and fees |
 | 2 January | Full QA on staging in Firefox and Chrome, phone and desktop; restore rehearsal; final documents; deployment after approval | Final approval to push and deploy; real products and photos |
 
-### Tracker, 1 January 2027, afternoon
+### Tracker, 1 January 2027, evening
 
-**Completed**
+**Completed and tested on this computer**
 
-- The whole shop, rehearsed on the compiled server with a new local database: [`docs/handover.md`](docs/handover.md)
-- Staging database: migrations 0001 to 0013, Row Level Security, restricted role with a password. Verified with read-only queries.
-- `npm run staging`: the shop on this computer with the staging database. Tested only against a local stand-in, with 55 browser checks: [`docs/staging.md`](docs/staging.md)
-- The owner's password no longer appears in process arguments, in the documented commands or in backup and restore
-- An unreachable database now gives 503 instead of 500, readiness no longer waits for ever, and a lost connection is logged without its details
+- The shop for customers and administrators, in a client demonstration with one command: [`docs/demo.md`](docs/demo.md)
+- New on 1 January: returned parcels with a single return of stock (D32, without choosing a policy), alerts to the shop about new orders (D13), the contact form, and migration 0014 for the first two
+- `npm run staging`, safe database commands, answers during an outage
+- Staging database: migrations 0001 to 0013 and the restricted role, verified with read-only queries
 
-**In progress:** connecting the shop to staging. It waits for the approval below.
+**Partly done:** staging. The shop has never run against it. Migration 0014 is not applied there.
 
-| Waiting for the owner | Blocks the staging demonstration | Blocks the launch |
+**What is left**
+
+| Task | Class | Waits for |
 | --- | --- | --- |
-| Approval to let `veyora_api` sign in | **Yes** | Yes, again for the real project |
-| Approval to create image buckets, an administrator and sample products on staging | **Yes** | – |
-| Delivery areas, methods, fees and days (D5b to D5d) | **Yes**; invented ones would do | **Yes** |
-| Email service (D7) | No: mail catcher | **Yes** |
-| Refused parcels (D32) | No | **Yes** |
-| Who is told about new orders (D13) | No | **Yes** |
-| Whether the contact page gets a form, and who receives the messages | No: the page has none and says so | No, if contact details are given |
-| Contact details; terms, privacy and returns texts (D24) | No: the pages say they will follow | **Yes** |
-| How the courier collects, highest order value (D33) | No | **Yes** |
-| Server, domain and Cloudflare tunnel | No | **Yes** |
-| Real products, prices, pictures and stock | No | **Yes** |
+| – | MUST FIX BEFORE CLIENT DEMO | Nothing known |
+| Client reads [`docs/handover.md`](docs/handover.md) and answers its list | REQUIRED FOR CLIENT HANDOVER | Client |
+| Back up this work: commit and push, and decide whether the public repository should be private | REQUIRED FOR CLIENT HANDOVER | Owner |
+| Migration 0014, sign-in of `veyora_api`, storage keys in `api.env`, image buckets, administrator, sample data | REQUIRED BEFORE STAGING | Owner's approval for each: [`docs/staging.md`](docs/staging.md) |
+| The same journeys against hosted staging | REQUIRED BEFORE STAGING | The line above |
+| Delivery areas, methods, fees and days (D5b to D5d) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
+| Real products, prices, pictures and stock | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
+| Contact details, terms, privacy and returns texts (D24) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
+| Refused parcels: attempts and costs (D32); how the courier collects, highest order value (D33) | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
+| Addresses for new orders and for contact messages | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Client |
+| Email service (D7), domain, server, Cloudflare tunnel, Supabase project for the real shop | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Owner's accounts |
+| Test at the real address, on real phones and in Safari; rehearse a restore on hosted Supabase; daily backups | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | The line above |
+| Review the accepted risks below | REQUIRED BEFORE PUBLIC PRODUCTION LAUNCH | Owner |
+| Online payments and refunds after dispatch, customer list, sales report, filter by size or colour, a limit for pay on delivery | OPTIONAL FUTURE IMPROVEMENT | – |
 
 **Security risks that remain**
 
@@ -72,9 +76,9 @@
 
 **3. Waiting for the owner's accounts:** server, domain in Cloudflare with a tunnel, email service.
 
-**4. Waiting for a business decision:** refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
+**4. Waiting for a business decision:** attempts and costs for refused parcels (D32), what the courier collects and a highest order value (D33), delivery areas, methods, fees and days (D5b to D5d), contact details, returns, terms and privacy texts (D24), who is told about new orders (D13), real products, photos and stock.
 
-**5. Not started:** the status for refused parcels (needs D32), an email to the shop about new orders (needs D13), terms and privacy pages (need the texts), real deployment, final QA on staging. A customers page is left out of this launch.
+**5. Not started:** terms and privacy pages (need the texts), real deployment, final QA on staging. A customers page is left out of this launch.
 
 **Not part of this launch:** online payments. The owner approved pay on delivery for the launch and Paystack afterwards.
 
@@ -82,7 +86,7 @@
 
 ## Backend Progress
 
-**Current phase:** Phase 7 (customer frontend integration) is complete. Phase 8 (admin) is complete, except a customers page. The contact page has no form yet, and says so. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
+**Current phase:** Phase 7 (customer frontend integration) is complete. Phase 8 (admin) is complete, except a customers page. The contact page has a form if the shop has an address for messages. The backend of Phase 5 (checkout and orders) is complete. Revision 4 of `docs/checkout-design.md` was approved by the owner on 2026-12-27. Checkpoint 1 (deadlock fixes) is complete and approved. Checkpoint 2 (stock and reservations) is complete. Migration 0006 was applied to the local development database on 2026-12-27, with the owner's approval.
 
 **Checkpoint 3 (delivery configuration):** complete and approved on 2026-12-27. Migration 0007 is applied to the local development database. No real area, method, fee or number of days exists; those are the owner's decisions. The local development database holds invented ones for the demonstration, all named DEMO.
 
@@ -123,7 +127,7 @@ How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.
 | 4 Cart | Complete, and connected to the storefront |
 | 5 Checkout and orders | Complete (backend); see the checkpoints above |
 | 6 Payments | Not started; provider needs approval |
-| 7 Customer frontend integration | Complete. The contact page has no form, because nothing could deliver a message. |
+| 7 Customer frontend integration | Complete, with the contact form since 2027-01-01 |
 | 8 Admin frontend integration | Complete: overview, products, categories, inventory, orders and delivery. The customers page has no API and was removed for now. |
 | 9 Full QA | Not started |
 | 10 Deployment preparation | Not started |
@@ -209,10 +213,11 @@ How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.
 - `0011_order_management`: applied to the local development database on 2026-12-31. Dispatch details, order versions, recorded corrections, and two more emails.
 - `0012_restricted_api_role`: applied to the local development database and to staging on 2027-01-01. The role `veyora_api` for the server, and Row Level Security on every table.
 - `0013_catalogue_versions`: applied to the local development database and to staging on 2027-01-01. `version` on products and categories, against overwriting another administrator's edit.
+- `0014_returned_orders_and_shop_alerts`: applied only to the client demonstration (`veyora_client_demo`). Status `returned`, the return of its stock, and two emails. **Needs approval for the development database and staging.**
 
 ### Tests
 
-Latest run, 2027-01-01, after migrations 0012 and 0013 were applied to the local development database: integration 297 of 297 (PostgreSQL 17, temporary databases), backend unit 34 of 34, frontend and scripts 23 of 23.
+Latest run, 2027-01-01, evening, with migration 0014: integration 310 of 310 (PostgreSQL 17, temporary databases), backend unit 35 of 35, frontend and scripts 23 of 23, container release and rollback 54 of 54, none skipped. In Chrome at 1280 and 375 px: the client demonstration 34 of 34, and the full journeys against a local stand-in for staging 55 of 55. Not in Firefox since 31 December, never in Safari, on real phones or on hosted staging.
 
 Earlier full run, 2026-12-31, after the admin pages: backend unit 19 of 19, integration 275 of 275 (PostgreSQL 17, temporary databases), frontend 16 of 16, typecheck and build passed. `npm audit --omit=dev` now reports 2 moderate advisories, both for `glob` inside `node-pg-migrate`. Only the migration command uses it, on our own folder. The offered fix is a breaking downgrade, so it was not taken. No dependency has changed.
 

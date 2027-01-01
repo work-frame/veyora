@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { email } from '../auth/auth.schemas.ts';
 import { pageOf, pageQuery } from '../../lib/pagination.ts';
 
-const status = z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']);
+const status = z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned']);
 
 export const listOrdersQuery = z.strictObject({ ...pageQuery, status: status.optional() });
 export const cancelOrderBody = z.strictObject({ confirm: z.literal(true, 'Confirm that you want to cancel this order.') });

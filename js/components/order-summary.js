@@ -56,6 +56,10 @@ export function createOrderTimeline(currentStatus = 'pending') {
     return el('div', { className: 'alert alert--danger' }, 'This order has been cancelled.');
   }
 
+  if (currentStatus === 'returned') {
+    return el('div', { className: 'alert alert--danger' }, 'The parcel could not be delivered and came back. This order is closed.');
+  }
+
   const currentIdx = Math.max(0, TIMELINE_STEPS.findIndex((s) => s.key === currentStatus));
 
   return el(

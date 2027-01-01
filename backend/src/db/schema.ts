@@ -52,8 +52,8 @@ interface RateLimitsTable {
 export type ProductStatus = 'draft' | 'active' | 'archived';
 export type MovementKind =
   | 'initial' | 'addition' | 'reduction' | 'correction' // By an administrator.
-  | 'order_reserved' | 'order_released' | 'sale'; // By an order.
-export type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  | 'order_reserved' | 'order_released' | 'sale' | 'order_returned'; // By an order.
+export type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'returned';
 export type PaymentStatus = 'unpaid' | 'pending' | 'failed' | 'paid' | 'refund_due' | 'refund_pending' | 'refunded';
 export type CancelReason = 'customer' | 'administrator' | 'expired' | 'provider_refund';
 export type ReservationStatus = 'held' | 'committed' | 'fulfilled' | 'released';
@@ -331,7 +331,7 @@ interface OrderItemsTable {
 export type OrderEventKind =
   | 'placed' | 'status' | 'payment' | 'cancel_requested'
   // Only by administrators:
-  | 'dispatch_details' | 'address_corrected' | 'email_corrected' | 'arrangement' | 'note' | 'access_ended' | 'email_resent';
+  | 'dispatch_details' | 'address_corrected' | 'email_corrected' | 'arrangement' | 'note' | 'access_ended' | 'email_resent' | 'restocked';
 export type OrderActorKind = 'customer' | 'guest' | 'administrator' | 'system';
 
 /** Append-only. */
@@ -364,7 +364,7 @@ interface OrderAccessTable {
 interface OrderEmailsTable {
   id: Generated<string>;
   order_id: string;
-  kind: 'order_received' | 'order_cancelled' | 'cancel_link' | 'order_link' | 'order_shipped' | 'delivery_changed';
+  kind: 'order_received' | 'order_cancelled' | 'cancel_link' | 'order_link' | 'order_shipped' | 'delivery_changed' | 'order_returned' | 'shop_new_order';
   /** Null only for 'order_link'. */
   event_id: string | null;
   status: Generated<'due' | 'sent' | 'failed' | 'skipped'>;

@@ -29,6 +29,8 @@ npm start
 
 The process reads real environment variables (listed in `.env.example`) and does not load `.env`. It stops cleanly on `SIGTERM`, waiting up to 10 seconds for open requests.
 
+**Migration 0014** is needed by the current code: without it a parcel cannot be marked as returned, and if `ORDER_ALERT_EMAILS` is set, **nobody can order.** It changes no existing row and keeps an older version working, but that version does not understand a `returned` order. It needs a brief lock and gives up after 5 seconds if it cannot get it; run it again.
+
 **Migration 0012** adds the role the server must use. Existing code keeps working as the owner, except that a production server refuses to start as one.
 
 ## Supabase

@@ -56,7 +56,7 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
     background.run('purge-expired-order-access', () => purgeExpiredOrderAccess(db));
   }, PURGE_INTERVAL_MS);
 
-  const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger });
+  const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS });
   const workOnOrders = () => {
     // Separately, so that a slow mail server never delays the release of stock.
     background.run('expire-orders', () => expireOverdueOrders(db, logger));

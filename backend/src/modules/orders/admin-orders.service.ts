@@ -5,12 +5,12 @@ import type { OrderEventKind, OrderRow } from '../../db/schema.ts';
 import { runTransaction } from '../../db/transaction.ts';
 import { AppError } from '../../lib/errors.ts';
 import type {
-  arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, recordPaymentBody, resendEmailBody,
+  arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, recordPaymentBody, resendEmailBody, restockBody,
 } from './admin-orders.schemas.ts';
 import type { Arrangement } from './arrangements.ts';
 import { endAllAccess } from './order-access.ts';
 import { queueEventEmail, queueOrderLink } from './order-emails.ts';
-import { applyToOrder, type OrderEvent } from './order-stock.ts';
+import { applyToOrder, restockReturned, type OrderEvent } from './order-stock.ts';
 import { orderNotFound } from './orders.reader.ts';
 import { isTestOrder } from './test-orders.ts';
 
@@ -23,7 +23,7 @@ import { isTestOrder } from './test-orders.ts';
 type NextStatus = z.output<typeof changeStatusBody>['status'];
 
 /** docs/checkout-design.md, section 9. The database refuses anything else. */
-export function nextStatuses(order: Pick<OrderRow, 'status' | 'pay_on_delivery'>): NextStatus[] {
+export function nextStatuses(order: Pick<OrderRow, 'status' | 'payment_status' | 'pay_on_delivery'>): NextStatus[] {
   switch (order.status) {
     case 'pending':
       return order.pay_on_delivery ? ['confirmed', 'cancelled'] : ['cancelled'];
@@ -32,7 +32,8 @@ export function nextStatuses(order: Pick<OrderRow, 'status' | 'pay_on_delivery'>
     case 'processing':
       return ['shipped', 'cancelled'];
     case 'shipped':
-      return ['delivered'];
+      // After a payment, goods that come back need a refund first (P6-R1).
+      return order.pay_on_delivery && order.payment_status === 'unpaid' ? ['delivered', 'returned'] : ['delivered'];
     default:
       return [];
   }
@@ -47,6 +48,7 @@ const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-NG', { min
 function refusal(order: OrderRow, to: NextStatus): string {
   if (to === 'confirmed' && order.status === 'pending') return 'This order is confirmed only when its payment has been verified.';
   if (to === 'cancelled' && (order.status === 'shipped' || order.status === 'delivered')) return 'A dispatched order cannot be cancelled.';
+  if (to === 'returned') return 'Only a parcel that is on its way and not paid can be marked as returned.';
   return `An order that is ${order.status} cannot become ${to}.`;
 }
 
@@ -96,6 +98,7 @@ export function createAdminOrderService(db: Database) {
           processing: 'preparing',
           shipped: 'dispatched',
           delivered: 'delivered',
+          returned: 'returned',
           // Paid: the refund becomes due, and the stock stays reserved until it is confirmed (Phase 6).
           cancelled: order.payment_status === 'paid' ? 'cancelledAfterPayment' : 'cancelledByAdministrator',
         }[input.status] as OrderEvent;
@@ -117,6 +120,21 @@ export function createAdminOrderService(db: Database) {
         await applyToOrder(tx, id, 'paidOnDelivery', actorId, `${naira(order.total_kobo)} received on delivery. ${input.note}`);
       }),
 
+    /**
+     * Once for each order: the locked order, its version, its history and the
+     * database each refuse a second time.
+     */
+    restock: (id: string, actorId: string, input: z.output<typeof restockBody>) =>
+      change(id, async (tx, order) => {
+        if (order.status !== 'returned') throw conflict('Only the units of a returned order can be added to the stock again.');
+        const before = await tx.selectFrom('order_events').select('id').where('order_id', '=', id).where('kind', '=', 'restocked').executeTakeFirst();
+        if (before) throw conflict('The units of this order have already been added to the stock. Correct a mistake in Inventory.');
+        assertSeen(order, input.version);
+        const items = await restockReturned(tx, id, new Map(input.items.map((i) => [i.variantId, i.quantity])), `Returned with order ${order.order_number}`, actorId);
+        await record(tx, id, actorId, 'restocked', input.note, { units: items.reduce((total, i) => total + i.returned, 0), items });
+        await tx.updateTable('orders').set({ updated_at: sql<Date>`now()` }).where('id', '=', id).execute(); // Raises the version.
+      }),
+
     saveDispatchDetails: (id: string, actorId: string, input: z.output<typeof dispatchDetailsBody>) =>
       change(id, async (tx, order) => {
         const from = { carrierName: order.carrier_name, trackingNumber: order.tracking_number };
@@ -124,7 +142,7 @@ export function createAdminOrderService(db: Database) {
         if (from.carrierName === to.carrierName && from.trackingNumber === to.trackingNumber) return;
         assertSeen(order, input.version);
         if (order.status === 'cancelled') throw conflict('This order is cancelled.');
-        if ((order.status === 'shipped' || order.status === 'delivered') && !(to.carrierName && to.trackingNumber)) {
+        if (['shipped', 'delivered', 'returned'].includes(order.status) && !(to.carrierName && to.trackingNumber)) {
           throw conflict('A dispatched order keeps its carrier and tracking number. They can only be corrected.');
         }
         await tx.updateTable('orders').set({ carrier_name: to.carrierName, tracking_number: to.trackingNumber }).where('id', '=', id).execute();

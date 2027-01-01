@@ -12,14 +12,16 @@ import { isTestOrder } from './test-orders.ts';
 
 /** Call this in the transaction of the event itself, so that both are saved or neither. */
 export async function queueEventEmail(
-  tx: Database, orderId: string, kind: 'order_received' | 'order_cancelled' | 'cancel_link' | 'order_shipped' | 'delivery_changed', eventId: string,
+  tx: Database, orderId: string, kind: 'order_received' | 'order_cancelled' | 'cancel_link' | 'order_shipped' | 'delivery_changed' | 'order_returned' | 'shop_new_order', eventId: string,
 ): Promise<void> {
   await tx.insertInto('order_emails').values({ order_id: orderId, kind, event_id: eventId }).execute();
 }
 
-export async function queueOrderReceived(tx: Database, orderId: string): Promise<void> {
+/** To the customer, and to the shop if it wants to be told. */
+export async function queueOrderReceived(tx: Database, orderId: string, tellShop = false): Promise<void> {
   const event = await tx.selectFrom('order_events').select('id').where('order_id', '=', orderId).where('kind', '=', 'placed').executeTakeFirstOrThrow();
   await queueEventEmail(tx, orderId, 'order_received', event.id);
+  if (tellShop) await queueEventEmail(tx, orderId, 'shop_new_order', event.id);
 }
 
 /** Asking again before the last one is sent changes nothing. */
@@ -136,6 +138,38 @@ export function orderCancelledEmail(order: OrderRow, items: OrderItemRow[], orig
 ${summary(order, items)}
 
 ${viewing(order, origin, token)}`,
+  };
+}
+
+/** Says what happened and nothing about why, or about what the shop's rules are. */
+export function orderReturnedEmail(order: OrderRow, items: OrderItemRow[], origin: string, token: string | null): MailMessage {
+  return {
+    to: order.customer_email,
+    subject: `Your order ${order.order_number} was not delivered`,
+    text: `The parcel with your order ${order.order_number} could not be delivered and has come back to us. This order is now closed. Nothing was paid for it.
+
+If you still want these products, please place a new order. If you think this is a mistake, please contact us.
+
+${summary(order, items)}
+
+${viewing(order, origin, token)}`,
+  };
+}
+
+/** For the shop itself. Who ordered is shown only after signing in, not in a mailbox. */
+export function shopNewOrderEmail(order: OrderRow, items: OrderItemRow[], origin: string, to: readonly string[]): MailMessage {
+  return {
+    to: to.join(', '),
+    subject: `New order ${order.order_number}: ${naira(order.total_kobo)}`,
+    text: `A new order is waiting: ${order.order_number}.
+
+${summary(order, items)}
+
+Payment: ${order.payment_method_name}
+Deliver to: ${order.delivery_area_name || 'anywhere'}, ${order.delivery_state}
+
+Open it in the administration:
+${origin}/admin/order.html?id=${order.id}`,
   };
 }
 

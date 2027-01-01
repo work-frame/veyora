@@ -21,6 +21,7 @@ export function isNonEmpty(value, minLength = 1) {
   return typeof value === 'string' && value.trim().length >= minLength;
 }
 
+/** `subject` and `phone` only where the form has them. */
 export function validateContactForm({ name, email, phone, subject, message }) {
   const fieldErrors = {};
   if (!isNonEmpty(name, 2)) fieldErrors.name = 'Enter your full name.';
@@ -28,7 +29,7 @@ export function validateContactForm({ name, email, phone, subject, message }) {
   if (phone && !isValidNigerianPhone(phone)) {
     fieldErrors.phone = 'Enter a valid Nigerian phone number (e.g. 0803 123 4567).';
   }
-  if (!isNonEmpty(subject, 2)) fieldErrors.subject = 'Select a subject.';
+  if (subject !== undefined && !isNonEmpty(subject, 2)) fieldErrors.subject = 'Select a subject.';
   if (!isNonEmpty(message, 10)) fieldErrors.message = 'Please enter at least 10 characters.';
   return {
     valid: Object.keys(fieldErrors).length === 0,

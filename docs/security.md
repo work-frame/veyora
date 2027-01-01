@@ -181,6 +181,15 @@ Migration 0012. The server signs in as `veyora_api`, not as the owner of the tab
 
 The policy lets the server see every row, because customers are not database users: which customer may see what is decided, and tested, in Express. Anyone who signs in to the Supabase dashboard acts as the owner, so protect that account with two-factor sign-in, and do not edit orders or stock there.
 
+## Contact form
+
+| Concern | Protection |
+| --- | --- |
+| Filling the shop's mailbox | 3 messages an hour for each sender, 10 for each IP address, 100 for everyone together |
+| Sending to others, or adding headers | The recipient is a setting. The visitor's address goes only into `Reply-To`, as one address; subject and names are one line. |
+| Personal data | Messages are not stored, and a failure is logged only as a code |
+| Pretending to be someone | The address is not verified, and the email says so |
+
 ## Planned
 
 | Concern | Design | Phase |

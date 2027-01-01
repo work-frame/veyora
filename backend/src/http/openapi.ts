@@ -12,6 +12,7 @@ import {
 import { addressOperations } from '../modules/addresses/addresses.operations.ts';
 import { cartOperations } from '../modules/cart/cart.operations.ts';
 import { catalogOperations } from '../modules/catalog/catalog.operations.ts';
+import { contactOperations } from '../modules/contact/contact.operations.ts';
 import { checkoutOperations } from '../modules/checkout/checkout.operations.ts';
 import { deliveryOperations } from '../modules/delivery/delivery.operations.ts';
 import { adminOrderOperations } from '../modules/orders/admin-orders.operations.ts';
@@ -47,6 +48,7 @@ export const OPERATIONS: Operation[] = [
   ...cartOperations,
   ...addressOperations,
   ...deliveryOperations,
+  ...contactOperations,
   ...checkoutOperations,
   ...orderOperations,
   ...adminOrderOperations,

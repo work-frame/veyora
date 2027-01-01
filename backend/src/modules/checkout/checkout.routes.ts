@@ -15,9 +15,9 @@ import { createCheckoutService } from './checkout.service.ts';
 export const NEW_ORDER_LIMIT: LimitRule = { scope: 'order-ip', limit: 20, windowSeconds: 60 * 60 };
 
 export function createCheckoutRouter(
-  db: Database, images: ImageStorage, publicOrigin: string, methods: readonly PaymentMethod[], emails: OrderEmailSender,
+  db: Database, images: ImageStorage, publicOrigin: string, methods: readonly PaymentMethod[], emails: OrderEmailSender, tellShop: boolean,
 ): Router {
-  const checkout = createCheckoutService(db, images, methods);
+  const checkout = createCheckoutService(db, images, methods, tellShop);
   const orders = createOrderReader(db, images);
   const cookie = createCartCookie(publicOrigin);
   const orderCookies = createOrderCookies(db, publicOrigin);

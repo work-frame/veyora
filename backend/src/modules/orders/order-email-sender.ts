@@ -6,7 +6,7 @@ import type { Logger } from '../../lib/logger.ts';
 import type { Mailer, MailMessage } from '../../mail/mailer.ts';
 import { endCancelLinks, issueToken } from './order-access.ts';
 import { appliedArrangements } from './arrangements.ts';
-import { cancelLinkEmail, deliveryChangedEmail, markIfTest, orderCancelledEmail, orderLinkEmail, orderReceivedEmail, orderShippedEmail } from './order-emails.ts';
+import { cancelLinkEmail, deliveryChangedEmail, markIfTest, orderCancelledEmail, orderLinkEmail, orderReceivedEmail, orderReturnedEmail, orderShippedEmail, shopNewOrderEmail } from './order-emails.ts';
 import { customerCanCancel } from './orders.reader.ts';
 
 const MINUTE = 60;
@@ -25,10 +25,12 @@ export interface OrderEmailDependencies {
   background: Background;
   publicOrigin: string;
   logger: Logger;
+  /** Who at the shop is told about new orders. None: nobody is. */
+  orderAlertEmails?: readonly string[] | undefined;
 }
 
 /** A short code for the log and database. The full error could contain the address or the message. */
-function describeError(err: unknown): { code: string; isPermanent: boolean } {
+export function describeError(err: unknown): { code: string; isPermanent: boolean } {
   const { code, responseCode } = (typeof err === 'object' && err !== null ? err : {}) as { code?: unknown; responseCode?: unknown };
   const name = typeof code === 'string' && /^[A-Z0-9_]{1,30}$/.test(code) ? code : 'UNKNOWN';
   const smtp = typeof responseCode === 'number' ? responseCode : null;
@@ -40,7 +42,7 @@ function describeError(err: unknown): { code: string; isPermanent: boolean } {
   };
 }
 
-export function createOrderEmailSender({ db, mailer, background, publicOrigin, logger }: OrderEmailDependencies) {
+export function createOrderEmailSender({ db, mailer, background, publicOrigin, logger, orderAlertEmails = [] }: OrderEmailDependencies) {
   /** Takes one due email. Others skip it until the takeover time, so two processes never send the same one. */
   const claim = (): Promise<OrderEmailRow | undefined> =>
     db
@@ -73,12 +75,17 @@ export function createOrderEmailSender({ db, mailer, background, publicOrigin, l
       const arrangement = email.kind === 'delivery_changed' ? (await appliedArrangements(tx, [order.id])).at(-1) : undefined;
       if (email.kind === 'delivery_changed' && arrangement?.eventId !== email.event_id) return null;
 
+      const items = () => tx.selectFrom('order_items').selectAll().where('order_id', '=', order.id).orderBy('product_name').orderBy('sku').execute();
+      if (email.kind === 'shop_new_order') {
+        // The setting may have been emptied since the order was placed.
+        return orderAlertEmails.length > 0 ? markIfTest(order, shopNewOrderEmail(order, await items(), publicOrigin, orderAlertEmails)) : null;
+      }
+
       const token = order.user_id ? null : (await issueToken(tx, order.id, 'view_link')).token;
       if (email.kind === 'order_link') return token ? markIfTest(order, orderLinkEmail(order, publicOrigin, token)) : null;
       if (arrangement) return markIfTest(order, deliveryChangedEmail(order, arrangement.arrangement, publicOrigin, token));
-      const items = await tx.selectFrom('order_items').selectAll().where('order_id', '=', order.id).orderBy('product_name').orderBy('sku').execute();
-      const write = { order_received: orderReceivedEmail, order_cancelled: orderCancelledEmail, order_shipped: orderShippedEmail }[email.kind as 'order_received'];
-      return markIfTest(order, write(order, items, publicOrigin, token));
+      const write = { order_received: orderReceivedEmail, order_cancelled: orderCancelledEmail, order_shipped: orderShippedEmail, order_returned: orderReturnedEmail }[email.kind as 'order_received'];
+      return markIfTest(order, write(order, await items(), publicOrigin, token));
     });
 
   async function sendOne(email: OrderEmailRow): Promise<void> {
@@ -139,6 +146,10 @@ function isStillTrue(email: OrderEmailRow, order: OrderRow): boolean {
     case 'order_shipped':
       return order.status === 'shipped' || order.status === 'delivered';
     case 'delivery_changed':
+      return order.status !== 'cancelled' && order.status !== 'returned';
+    case 'order_returned':
+      return order.status === 'returned';
+    case 'shop_new_order':
       return order.status !== 'cancelled';
     case 'cancel_link':
       return customerCanCancel(order) && Date.now() - email.created_at.getTime() < CANCEL_LINK_WANTED_MS;

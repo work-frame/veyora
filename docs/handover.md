@@ -1,36 +1,61 @@
-# Handover
+# Veyora: handover to the client
 
-State on 1 January 2027. **A client demonstration and handover of the software is ready. A public launch is not:** it waits for accounts and decisions that only the owner can supply.
+State on 1 January 2027. **The shop works and can be demonstrated. It is not open to the public yet.** That needs accounts, texts and decisions that only you can supply.
 
-## What was shown to work on 1 January 2027
+## What you have
 
-On the compiled server, a new database with all 13 migrations, the restricted database role and the real method "Pay on delivery". Driven in Chrome at 1280 and 375 px, with a local mail catcher.
-
-| Area | Checked |
+| For customers | For you |
 | --- | --- |
-| Customers | Browsing, pictures, sizes, cart, guest checkout, email link, tracking, registration with confirmation, password reset, order history, cancelling as customer and as guest |
-| Administrators | Sign-in, category, product with sizes and an uploaded picture, delivery area, method and fee, an order from acceptance to recorded payment, stock |
-| Protection | Visitors and customers cannot use the administration; the total is the server's; stock is exact after one sale and two cancellations |
-| Automated | 294 integration, 25 unit, 19 frontend tests, and `deploy/test-release.sh` |
+| Products by category, search, sorting, sizes and colours with their own price and stock | Products, pictures, categories, and what is shown or hidden |
+| Cart and checkout, with or without an account | Stock, with a history of every change and its reason |
+| Pay on delivery. The full price, with delivery, is shown before ordering. | Orders from acceptance to recorded payment, with a history of who did what |
+| Emails about the order, with a link to follow it | Parcels that come back, and putting their goods back in stock |
+| Cancelling until you accept the order | Delivery areas, methods, fees and days |
+| Account with saved addresses and past orders; password reset | An email for each new order, and messages from the contact page |
 
-**Not tested:** hosted Supabase, a real email service, a real server, domain or tunnel, Safari, real phones. Firefox was last tested on 31 December.
+Not included: online payment, sales reports, a customer list, discounts.
 
-## Needed from the owner before real customers
+## Seeing it
 
-| # | What | Why |
+`demo.md` has the commands and a 15-minute tour. Everything in it is invented.
+
+## Daily work in the administration
+
+| Task | How |
+| --- | --- |
+| A new order arrives | **Orders**, open it. Check the address, then *Accept Order*. From then on the customer can no longer cancel. |
+| Send it | *Start Preparing*. Under *Dispatch Details* enter the carrier and tracking number, then *Mark as Shipped*. The customer gets an email. |
+| It has arrived | *Mark as Delivered*. When the money has reached you, *Record Payment*. The two are separate, so unpaid deliveries stay visible. |
+| Refused, or nobody there | To try again: *Revised Arrangement*. To give up: *Parcel Came Back*. When someone has checked the goods, *Add Returned Units to Stock*, once. |
+| The customer gave a wrong address | *Correct Address*, before dispatch and within the same area |
+| Goods arrive, or are counted | **Inventory**, *Adjust*. Do not change stock any other way. |
+| A new product | **Products**, *Add Product*. It is hidden until its status is *Active*. |
+| Delivery changes | **Delivery**. Orders already placed keep their fee. |
+
+If two people change the same thing at once, the second is told and nothing is overwritten.
+
+## What we need from you
+
+| # | What | Needed for |
 | --- | --- | --- |
-| 1 | Supabase project for the real shop, email service, server and domain | Staging exists: `staging.md`. For the rest see `deployment.md`. Without email nobody can register or get an order link. |
-| 2 | Delivery areas, methods, fees and days (D5b to D5d) | Without them nobody can order. Entered under "Delivery". |
-| 3 | Refused parcels (D32) | **Such an order stays "Shipped" for ever and its stock is not returned.** The status must be built after the decision. |
-| 4 | Who is told about new orders (D13) | **Nobody is told today.** Someone must look at the order list. |
-| 5 | How the courier collects, highest order value (D33) | Risk of unpaid parcels |
-| 6 | Contact details, terms, privacy and returns texts (D24) | Registration still says "draft terms". `node deploy/check-launch.mjs` lists what is missing. |
-| 7 | Real products, prices, pictures and stock | The samples are fictional. Some sample photos show other brands or do not match well. |
+| 1 | Delivery areas, and for each the methods, fee and days. Who delivers? | Nobody can order without them |
+| 2 | Products: names, descriptions, prices with VAT, stock, and pictures you may use | Opening |
+| 3 | Shop's email address, phone number, address and hours | Opening |
+| 4 | The email address or addresses for new orders, and the one for contact messages | Otherwise nobody is told, and there is no contact form |
+| 5 | Terms of use, privacy policy, and returns and refund policy, checked by a lawyer | Opening. Registration still says "draft terms". |
+| 6 | If a parcel is refused: how many attempts, and who bears the cost? The software records what happens and charges nobody. | Opening |
+| 7 | How the courier collects (cash, transfer, card), and a highest order value, if you want one | Opening. A limit is not built. |
+| 8 | Domain name; accounts for email sending, hosting, Cloudflare and Supabase, in your name | Opening |
+| 9 | Does the delivery fee include VAT? How long are orders and customers' details kept? | Your accountant and adviser |
 
-## Setting it up
+## Before the public opening
 
-- On a computer: `backend/README.md`. Demonstration: `demo.md`.
-- Environment variables: `backend/.env.example` for development, `deploy/api.env.example` for the server.
-- Staging and the real shop: `deployment.md`, staging first.
+1. Your answers above.
+2. The separate database for the real shop, the server and the domain: `deployment.md`.
+3. A full test at the real address, also on real phones and in Safari, and with the real email service.
+4. Daily backups, and one rehearsed restore.
+5. A decision about the risks in `security.md`, "Accepted risk". They were accepted for tests only.
 
-Demonstration data never goes to the real shop: the real server refuses a database that ever held it.
+## For the technical team
+
+Setup: `../backend/README.md`. Environment variables: `../backend/.env.example` and `../deploy/api.env.example`. Hosted test database: `staging.md`. What is tested and what is open: `../project.md`.

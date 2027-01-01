@@ -1,6 +1,6 @@
 # Veyora Database Design
 
-Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders`, `0010_order_access_and_emails`, `0011_order_management`, `0012_restricted_api_role` and `0013_catalogue_versions` are implemented and applied to the local development database (0012 and 0013 on 2027-01-01) and to staging. No production database exists. Everything else is a **proposal**.
+Status: `0001_baseline` (the `citext` extension and `set_updated_at()`), `0002_auth` (identity), `0003_catalog` (catalogue and stock), `0004_protect_stock_history`, `0005_cart` (carts), `0006_stock_reservations`, `0007_delivery`, `0008_addresses`, `0009_orders`, `0010_order_access_and_emails`, `0011_order_management`, `0012_restricted_api_role` and `0013_catalogue_versions` are implemented and applied to the local development database (0012 and 0013 on 2027-01-01) and to staging. No production database exists. `0014_returned_orders_and_shop_alerts` is implemented, and applied only where its section says. Everything else is a **proposal**.
 
 ## Conventions
 
@@ -147,6 +147,18 @@ Two checks run when each transaction is saved, and refuse all of it if they fail
 ## Catalogue versions (0013)
 
 `0013_catalogue_versions` adds `version` to `products` and `categories`, raised by trigger with every change, so that an administrator with an outdated page is told instead of overwriting someone else's work. It can be undone at any time.
+
+## Returned orders and alerts to the shop (0014)
+
+`0014_returned_orders_and_shop_alerts`, built on 2027-01-01. **Applied only to the client demonstration and to test databases:** not to the development database, staging or a real shop. It adds no table and no rights.
+
+| Added | Why |
+| --- | --- |
+| Order status `returned`, only from `shipped`, pay on delivery and unpaid | P6-R2 in `delivery-design.md` |
+| Movement `order_returned`, and the event `restocked` | Units that are back and fit to sell. Unique indexes allow one for each reservation and one for each order, and `check_order_agrees()` refuses more than was sent, or anything that differs from the event. So stock cannot be added twice, even by wrong code. |
+| Emails `order_returned` and `shop_new_order` | One event may now cause one email to the customer and one to the shop |
+
+It can be undone until an order is returned or an alert exists.
 
 ## Payments (outline, Phase 6)
 

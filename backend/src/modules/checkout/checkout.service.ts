@@ -61,7 +61,7 @@ export function createOrderNumber(now = new Date()): string {
   return `VYR-${year}${month}-${random}`;
 }
 
-export function createCheckoutService(db: Database, images: ImageStorage, methods: readonly PaymentMethod[]) {
+export function createCheckoutService(db: Database, images: ImageStorage, methods: readonly PaymentMethod[], tellShop = false) {
   const delivery = createDeliveryReader(db);
 
   /** The order an earlier, identical request placed. It is found even if the cart has gone or prices have changed. */
@@ -246,7 +246,7 @@ export function createCheckoutService(db: Database, images: ImageStorage, method
             unit_price_kobo: line.price_kobo,
           })),
         });
-        await queueOrderReceived(tx, orderId);
+        await queueOrderReceived(tx, orderId, tellShop);
         await emptyCart(tx, cartId);
         return orderId;
       }));

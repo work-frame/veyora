@@ -66,7 +66,7 @@ export const movementResponse = z.object({
   productName: z.string(),
   sku: z.string(),
   options,
-  kind: z.enum(['initial', 'addition', 'reduction', 'correction', 'order_reserved', 'order_released', 'sale']),
+  kind: z.enum(['initial', 'addition', 'reduction', 'correction', 'order_reserved', 'order_released', 'sale', 'order_returned']),
   /** On hand. */
   delta: z.int(),
   qtyBefore: z.int(),

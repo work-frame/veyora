@@ -7,6 +7,9 @@ export function isThisComputer(address: string): boolean {
   return URL.canParse(address) && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname) && !new URL(address).searchParams.has('host');
 }
 
+/** One plain address, without a name. */
+const mailAddress = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -21,6 +24,19 @@ const envSchema = z
       .string()
       .refine((v) => URL.canParse(v) && /^https?:$/.test(new URL(v).protocol) && new URL(v).origin === v,
         'must be an origin such as https://shop.example, with no path or trailing slash'),
+    /** Who is told about new orders: up to 5 addresses, separated by commas. Not set: nobody. */
+    ORDER_ALERT_EMAILS: z
+      .string()
+      .transform((v) => v.split(',').map((address) => address.trim()).filter(Boolean))
+      .refine((list) => list.length <= 5 && list.every((address) => mailAddress.test(address)), 'must be up to 5 email addresses, separated by commas')
+      .optional(),
+    /** Receives the messages of the contact form. Not set: the page has no form. */
+    CONTACT_EMAIL: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || mailAddress.test(v), 'must be one email address')
+      .transform((v) => v || undefined)
+      .optional(),
     SMTP_URL: z.string().regex(/^smtps?:\/\/\S+$/, 'must be an smtp:// or smtps:// URL'),
     MAIL_FROM: z.string().min(3),
     /** Where uploaded product images are kept. Must survive restarts and be backed up. */

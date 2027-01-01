@@ -1,5 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import type { Database } from '../db/pool.ts';
+import { parseInput } from '../http/validate.ts';
+import { createCategoryBody, createProductBody } from '../modules/catalog/catalog.schemas.ts';
+import { createCategoryService } from '../modules/catalog/categories.service.ts';
+import { createProductWriter } from '../modules/catalog/product-writer.ts';
+import type { ImageStorage } from '../modules/media/image-storage.ts';
 
 export interface SampleCategory {
   id: string;
@@ -38,4 +44,22 @@ export function toProductInput(product: SampleProduct, categoryId: string): obje
     categoryId,
     images: product.images.map(({ url, alt }) => ({ url, alt })),
   };
+}
+
+/** Saves it through the same rules as an administrator's own products. For an empty catalogue. */
+export async function saveSampleCatalogue(db: Database, images: ImageStorage, adminId: string): Promise<{ categories: SampleCategory[]; products: SampleProduct[]; categoryIds: Map<string, string> }> {
+  const sample = await loadSampleCatalogue();
+  const categories = createCategoryService(db);
+  const products = createProductWriter(db, images);
+  const categoryIds = new Map<string, string>(); // By the sample's own ID.
+  for (const { id, name, slug, description, imageUrl, sortOrder, isActive } of sample.categories) {
+    const input = parseInput(createCategoryBody, { name, slug, description, imageUrl, sortOrder, isActive });
+    categoryIds.set(id, (await categories.create(input)).id);
+  }
+  for (const product of sample.products) {
+    const input = parseInput(createProductBody, toProductInput(product, categoryIds.get(product.categoryId) ?? ''));
+    const id = await products.create(input, adminId);
+    await db.updateTable('products').set({ created_at: new Date(product.createdAt) }).where('id', '=', id).execute();
+  }
+  return { ...sample, categoryIds };
 }

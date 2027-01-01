@@ -5,6 +5,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Where an answer goes, if not to the sender. */
+  replyTo?: string;
 }
 
 export interface Mailer {
@@ -20,8 +22,9 @@ export function createSmtpMailer(env: Pick<Env, 'SMTP_URL' | 'MAIL_FROM' | 'NODE
     socketTimeout: 20_000,
   });
   return {
-    async send(message) {
-      await transport.sendMail({ from: env.MAIL_FROM, ...message });
+    async send({ replyTo, ...message }) {
+      // As an object, so that a comma in a visitor's address cannot add a second one.
+      await transport.sendMail({ from: env.MAIL_FROM, ...message, ...(replyTo ? { replyTo: { name: '', address: replyTo } } : {}) });
     },
   };
 }

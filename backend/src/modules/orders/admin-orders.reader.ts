@@ -84,6 +84,7 @@ export function createAdminOrderReader(db: Database, images: ImageStorage) {
           version: row.version,
           userId: row.user_id,
           canRecordPayment: canRecordPayment(row),
+          canRestock: row.status === 'returned' && !history.some((e) => e.kind === 'restocked'),
           nextStatuses: nextStatuses(row),
           guestAccess: row.user_id ? null : access,
           history: history.map((e) => ({

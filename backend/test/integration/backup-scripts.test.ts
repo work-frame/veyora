@@ -60,7 +60,7 @@ test('backup and restore copy everything, refuse a used database, and never show
 
   const restore = run('restore.sh', copy, join(folder, name));
   assert.equal(restore.status, 0, restore.stderr);
-  assert.match(restore.stdout, /Newest migration: 0013/);
+  assert.match(restore.stdout, /Newest migration: 0014/);
   const before = await contents(source);
   assert.equal(Object.keys(before).length, 26);
   assert.match(before.categories ?? '', /Saved/);

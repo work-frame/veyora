@@ -50,6 +50,7 @@ npm run db:seed:demo-delivery
 | `npm run storage:prepare` | Create the image bucket in Supabase Storage, if configured |
 | `npm run storage:cleanup` | List uploaded images that nothing uses; `-- --apply` sets them aside |
 | `npm run test:supabase` | Test Supabase Storage, local or staging, with the settings in `.env` or the environment |
+| `npm run demo`, `npm run demo:reset` | The client demonstration, in a database of its own: `../docs/demo.md` |
 | `npm run staging` | The shop here with the hosted staging database: `../docs/staging.md` |
 | `npm run db:stop` | Stop PostgreSQL and the mail catcher, keeping database data |
 

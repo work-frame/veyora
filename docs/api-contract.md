@@ -101,7 +101,7 @@ All require an admin: 401 for visitors, 403 for customers.
 
 **Stock quantities.** `stockQty` keeps its name everywhere and means **available**: what can still be sold. `GET /admin/inventory` adds three fields: `onHandQty` (physical units), `reservedUnpaid` (held for unpaid orders) and `reservedToDispatch` (paid or accepted, not yet sent, or waiting for a refund). `stockQty` is `onHandQty` less both. `stockStatus`, the filters and the `summary`, including `totalUnits`, use available stock.
 
-**Stock history.** `delta`, `qtyBefore` and `qtyAfter` still mean on hand. New: `reservedDelta`, `reservedBefore`, `reservedAfter`, and the kinds `order_reserved`, `order_released` and `sale`. `actor` is `null` when no administrator was involved, such as an order that expired.
+**Stock history.** `delta`, `qtyBefore` and `qtyAfter` still mean on hand. New: `reservedDelta`, `reservedBefore`, `reservedAfter`, and the kinds `order_reserved`, `order_released`, `sale` and `order_returned`. `actor` is `null` when no administrator was involved, such as an order that expired.
 
 **Adjusting stock.** `mode` is `add`, `subtract` or `set`; `reason` is required. `set` also requires `expectedQty`, the quantity **on hand** the admin was looking at (`onHandQty`, not `stockQty`), and returns 409 if stock has changed since. Subtracting more than is available returns 409 `OUT_OF_STOCK`; it is not reduced to zero. `set` below the reserved quantity returns 409 `CONFLICT`. In the reply, `qtyBefore` and `qtyAfter` are on hand and `stockQty` is available. `expectedQty` is optional for `add` and `subtract`; sending it also stops a repeated click from being applied twice. Stock of archived products and inactive variants can be adjusted too.
 
@@ -271,6 +271,7 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 | `GET /admin/orders/:id` | | The order as customers see it, unmasked, plus `version`, `nextStatuses`, `userId`, `canRecordPayment`, `guestAccess`, `history` and `emails` |
 | `POST /admin/orders/:id/status` | `{ status, version }`; to cancel also `reason` and `confirm: true` | Move the order on |
 | `.../payment` | `{ amountKobo, note, confirm: true, version }` | Record that a `delivered` pay-on-delivery order was paid in full |
+| `.../restock` | `{ items: [{ variantId, quantity }], note, version }` | Add units of a `returned` order to the stock again. Every item must be listed, with 0 or more and at most what was sent. Once for each order: afterwards 409. |
 | `.../dispatch-details` | `{ carrierName, trackingNumber, version }`; `null` clears one before dispatch | Enter or correct them |
 | `.../address-correction` | `{ street?, landmark?, city?, phone?, requestedByCustomer: true, withinDeliveryArea: true, reason, version }` | D28 |
 | `.../contact-email` | `{ email, reason, version }` | Guest orders only. Ends all access and sends a new link. |
@@ -281,6 +282,7 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 
 - **`version`** is the one from the order the administrator is looking at. If the order has changed since, the answer is 409 with `fieldErrors.version`: reload and show it again.
 - **Offer only `nextStatuses`.** Anything else is 409. Asking for the status the order already has changes nothing. A prepaid order cannot be confirmed by hand.
+- **`returned`** is reached with `.../status` from `shipped`, only for pay on delivery that is not paid, with `reason` and `confirm: true`. It is final. The stock does not change until `.../restock`. `canRestock` says whether that is still to be done.
 - **Being delivered does not make an order paid.** `.../payment` does, only from `unpaid` to `paid`, only once `delivered`, and only with exactly the order's total: otherwise 409, with `fieldErrors.amountKobo` for a wrong amount. Repeating it changes nothing. Never for a test order. It cannot be undone.
 - `shipped` needs both dispatch details: 409 with `fieldErrors.carrierName` or `trackingNumber`.
 - Cancelling a paid order makes its refund due (`refund_due`). Making the refund is Phase 6.
@@ -313,7 +315,13 @@ Administrators only: 401 for visitors, 403 for customers. Each action answers wi
 | Area | Endpoints | Consumer |
 | --- | --- | --- |
 | Payments | `POST /orders/:id/payments`; `POST /webhooks/paystack`; refunds and payment reviews under `/admin` (Phase 6) | checkout, provider |
-| Contact | `POST /contact-messages` | None yet |
 | Admin | `GET /admin/customers` | None yet |
 
 The approved checkout design is in `checkout-design.md`; section 9 there lists the order and payment statuses.
+
+## Contact
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /contact` | `{ available }`: whether the shop has set `CONTACT_EMAIL` |
+| `POST /contact` | `{ name, email, orderNumber?, message }`. Passed on by email and not stored. 200 only once the mail server has accepted it, otherwise 503. 3 an hour for each sender, 10 for each IP address, 100 for everyone. |

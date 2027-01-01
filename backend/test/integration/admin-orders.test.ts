@@ -159,7 +159,7 @@ test('an order goes from acceptance to delivery, and stock and emails follow', a
   await h.background.idle();
   const count = h.outbox.length;
   o = await done(act(order.id, 'status', { status: 'shipped' }));
-  assert.deepEqual([o.status, o.nextStatuses, await quantities()], ['shipped', ['delivered'], [-2, 0, -2]]);
+  assert.deepEqual([o.status, o.nextStatuses, await quantities()], ['shipped', ['delivered', 'returned'], [-2, 0, -2]]);
   const mail = await lastMail(email);
   assert.equal(h.outbox.length, count + 1);
   assert.equal(mail?.subject, `Your order ${order.orderNumber} is on its way`);
@@ -180,13 +180,13 @@ test('an order goes from acceptance to delivery, and stock and emails follow', a
 });
 
 test('every other change of status is refused, whatever the state', async () => {
-  const all = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] as const;
-  const allowed: Record<string, string[]> = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: ['delivered'], delivered: [], cancelled: [] };
+  const all = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'] as const;
+  const allowed: Record<string, string[]> = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: ['delivered', 'returned'], delivered: [], cancelled: [] };
   for (const from of ['pending', 'confirmed', 'processing', 'shipped', 'delivered'] as const) {
     const { order } = await orderAt(from);
     if (from === 'confirmed' || from === 'processing') await done(act(order.id, 'dispatch-details', DISPATCH));
     for (const to of all.filter((s) => s !== from && !allowed[from]?.includes(s))) {
-      const res = await refused(order.id, () => act(order.id, 'status', { status: to, ...(to === 'cancelled' ? { confirm: true, reason: 'Test' } : {}) }), 409, 'status');
+      const res = await refused(order.id, () => act(order.id, 'status', { status: to, ...(to === 'cancelled' || to === 'returned' ? { confirm: true, reason: 'Test' } : {}) }), 409, 'status');
       if (to === 'cancelled') assert.match(res.body.error.message, /dispatched order cannot be cancelled/);
     }
   }

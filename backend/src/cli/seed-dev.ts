@@ -4,13 +4,9 @@
  */
 import { parseEnv } from '../config/env.ts';
 import { createDatabase } from '../db/pool.ts';
-import { parseInput } from '../http/validate.ts';
 import { AppError } from '../lib/errors.ts';
 import { createLogger } from '../lib/logger.ts';
-import { createCategoryBody, createProductBody } from '../modules/catalog/catalog.schemas.ts';
-import { createCategoryService } from '../modules/catalog/categories.service.ts';
-import { loadSampleCatalogue, toProductInput } from './sample-catalogue.ts';
-import { createProductWriter } from '../modules/catalog/product-writer.ts';
+import { saveSampleCatalogue } from './sample-catalogue.ts';
 import { createImageStorage } from '../modules/media/create-image-storage.ts';
 
 const env = parseEnv(process.env);
@@ -23,19 +19,7 @@ try {
     throw new AppError('CONFLICT', 'The catalogue is not empty, so nothing was loaded.');
   }
 
-  const sample = await loadSampleCatalogue();
-  const categories = createCategoryService(db);
-  const products = createProductWriter(db, createImageStorage(env));
-  const categoryIds = new Map<string, string>();
-  for (const { id, name, slug, description, imageUrl, sortOrder, isActive } of sample.categories) {
-    const input = parseInput(createCategoryBody, { name, slug, description, imageUrl, sortOrder, isActive });
-    categoryIds.set(id, (await categories.create(input)).id);
-  }
-  for (const product of sample.products) {
-    const input = parseInput(createProductBody, toProductInput(product, categoryIds.get(product.categoryId) ?? ''));
-    const id = await products.create(input, admin.id);
-    await db.updateTable('products').set({ created_at: new Date(product.createdAt) }).where('id', '=', id).execute();
-  }
+  const sample = await saveSampleCatalogue(db, createImageStorage(env), admin.id);
   console.log(`Loaded ${sample.categories.length} categories and ${sample.products.length} sample products.`);
 } catch (err) {
   if (!(err instanceof AppError)) throw err;

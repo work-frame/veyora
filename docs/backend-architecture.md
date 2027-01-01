@@ -1,6 +1,6 @@
 # Veyora Backend Architecture
 
-Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; migrations 0001 to 0013 are applied to the local development database and to staging. No production database exists. Phase 6 is outlined. Last updated 2027-01-01.
+Status: Phases 1 to 4 implemented. The backend of Phase 5 is built; migrations 0001 to 0013 are applied to the local development database and to staging. No production database exists. Migration 0014 is applied only to the client demonstration. Phase 6 is outlined. Last updated 2027-01-01.
 
 ## Shape
 
@@ -54,7 +54,7 @@ backend/src
 
 In development the API process can also serve the storefront (`SERVE_FRONTEND=true`), standing in for the reverse proxy. Production refuses that setting.
 
-Modules so far: `health`, `auth`, `catalog`, `inventory`, `media`, `cart`, `addresses`, `delivery`, `checkout`, `orders`. Planned: `payments`, `customers`, `contact`.
+Modules so far: `health`, `auth`, `catalog`, `inventory`, `media`, `cart`, `addresses`, `delivery`, `checkout`, `orders`, `contact`. Planned: `payments`, `customers`.
 
 A module may read another's tables in a query, but writes them only through that module's service. (Before Phase 3 this rule also forbade reads; that would have replaced simple joins, such as stock with product names, with extra calls.) In particular, `changeStock()` in `inventory.service.ts` is the only code that writes stock quantities, and `delivery.writer.ts` the only code that writes delivery configuration.
 
@@ -170,4 +170,4 @@ An email that is due is a row in `order_emails`, saved in the same transaction a
 - An administrator can send a failed email again. The same row is used, with a new set of attempts, so it can never become two emails. Cancellation links are left out: the guest asks for a new one.
 - If two revised arrangements are waiting to be announced, only the last one is sent.
 
-Not built: telling the shop about new orders (D13: no address given), and payment emails (Phase 6).
+New orders are also announced to the addresses in `ORDER_ALERT_EMAILS`, if there are any, without the customer's details. Not built: payment emails (Phase 6).

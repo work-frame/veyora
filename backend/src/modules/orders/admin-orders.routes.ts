@@ -7,7 +7,7 @@ import { currentUser } from '../auth/auth.guards.ts';
 import type { ImageStorage } from '../media/image-storage.ts';
 import { createAdminOrderReader } from './admin-orders.reader.ts';
 import {
-  adminOrdersQuery, arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, recordPaymentBody, resendEmailBody,
+  adminOrdersQuery, arrangementBody, changeStatusBody, correctAddressBody, correctEmailBody, dispatchDetailsBody, endAccessBody, noteBody, recordPaymentBody, resendEmailBody, restockBody,
 } from './admin-orders.schemas.ts';
 import { createAdminOrderService } from './admin-orders.service.ts';
 import type { OrderEmailSender } from './order-email-sender.ts';
@@ -31,6 +31,7 @@ export function createOrderAdminRouter(db: Database, images: ImageStorage, email
   router.get('/orders/:id', async (req, res) => sendOk(res, await reader.get(parseId(req.params.id))));
   router.post('/orders/:id/status', action(changeStatusBody, service.changeStatus));
   router.post('/orders/:id/payment', action(recordPaymentBody, service.recordPayment));
+  router.post('/orders/:id/restock', action(restockBody, service.restock));
   router.post('/orders/:id/dispatch-details', action(dispatchDetailsBody, service.saveDispatchDetails));
   router.post('/orders/:id/address-correction', action(correctAddressBody, service.correctAddress));
   router.post('/orders/:id/contact-email', action(correctEmailBody, service.correctEmail));

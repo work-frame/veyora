@@ -19,7 +19,7 @@ const nameOf = (item) => [item.productName, formatOptions(item.options)].filter(
 
 const KINDS = {
   initial: 'Opening stock', addition: 'Added', reduction: 'Removed', correction: 'Counted',
-  order_reserved: 'Reserved for an order', order_released: 'Reservation ended', sale: 'Sent to a customer',
+  order_reserved: 'Reserved for an order', order_released: 'Reservation ended', sale: 'Sent to a customer', order_returned: 'Came back from a customer',
 };
 const signed = (number) => (number > 0 ? `+${number}` : String(number));
 

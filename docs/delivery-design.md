@@ -915,6 +915,8 @@ The approved states in `checkout-design.md`, section 9, cannot describe these tw
 
 **Must be done before** pay on delivery is offered (D6).
 
+**Update, 2027-01-01: built** as a status `returned` and a separate, single return of stock (migration 0014). It fits options A and B below and charges nobody. Which of them applies, and how many attempts are made, is still the owner's decision (D32).
+
 **Update, 2026-12-31.** The owner approved pay on delivery for the launch. Everything but this part is built. Until it is, a refused parcel stays `shipped` and `unpaid`; an administrator can add notes and record a new attempt. The policy below **awaits the owner's decision (D32)**.
 
 | Option | What it means | Consequences |

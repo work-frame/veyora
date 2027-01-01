@@ -284,6 +284,7 @@ The database checks this when each transaction is saved. Anything else is refuse
 | `pending` | `unpaid`, `pending`, `failed` | `held` |
 | `confirmed`, `processing` | `paid`, or `unpaid` for pay on delivery | `committed` |
 | `shipped`, `delivered` | the same, or `refunded` | `fulfilled` |
+| `returned` | `unpaid` | `fulfilled`. Units that come back are a separate entry in the stock history. |
 | `cancelled` | `unpaid`, `pending`, `failed`, `refunded` | `released` |
 | `cancelled` | `refund_due`, `refund_pending` | `committed` if it was paid before cancelling; `released` if it had already expired |
 
@@ -297,6 +298,7 @@ So a paid order can never have released stock, and a refunded order that was not
 | `confirmed` | `processing` | An administrator starts preparing it |
 | `processing` | `shipped` | Dispatched. Carrier name and tracking number are required. |
 | `shipped` | `delivered` | An administrator marks it |
+| `shipped` | `returned` | Pay on delivery, not paid: an administrator closes a parcel that came back. Final. (Migration 0014) |
 | `pending` | `cancelled` | By the customer, an administrator or the deadline |
 | `confirmed`, `processing` | `cancelled` | By an administrator. If it is paid, a refund becomes due. |
 | `cancelled` | `confirmed` | **Only** when an *expired* order is reinstated (section 10) |
@@ -476,7 +478,8 @@ Returns after delivery are not covered.
 | Order cancelled | By an administrator, the customer or the deadline | 5 |
 | Order shipped | Status becomes `shipped`; includes carrier and tracking number | 5 |
 | Order link, cancellation link | A guest asks for one | 5 |
-| New order, to the shop | Needs an address from you (D13) | 5 |
+| New order, to the shop | The order is placed, and `ORDER_ALERT_EMAILS` names somebody (D13) | 5 |
+| Order not delivered | Status becomes `returned` | 5 |
 | Payment received | Payment is verified and the order confirmed | 6 |
 | Payment received but the order cannot be completed | Late payment, to customer and shop (section 10) | 6 |
 | Refund started, refund completed | Section 9 | 6 |
@@ -596,7 +599,7 @@ Determined people can still hold stock by using many addresses. Short payment de
 
 ## 18. What Phase 5 builds
 
-All of it is built, except the email to the shop (D13). The migrations became 0006 to 0011, which are applied to the local development database. The later 0012 and 0013 are not part of Phase 5; they are applied there too, since 2027-01-01.
+All of it is built. The email to the shop (D13) followed on 2027-01-01, with migration 0014. The migrations became 0006 to 0011, which are applied to the local development database. The later 0012 and 0013 are not part of Phase 5; they are applied there too, since 2027-01-01.
 
 **Migrations,** split by checkpoint with the owner's approval. `0006_stock_reservations` holds the stock changes in section 8, `stock_reservations`, and the parts of `orders` and `order_items` that reservations need. Later ones add the rest: `addresses`, `delivery_states`, `delivery_methods`, `delivery_rates`, `delivery_changes`, the remaining columns of `orders` and `order_items`, `order_events`, `order_access`, `order_emails`. Payment and review tables wait for Phase 6.
 

@@ -19,13 +19,14 @@ import { parseNairaToKobo } from '../../core/validators.js';
 const root = document.getElementById('admin-order-detail-root');
 const orderId = getQueryParam('id', '');
 
-const STATUS_ACTIONS = { confirmed: 'Accept Order', processing: 'Start Preparing', shipped: 'Mark as Shipped', delivered: 'Mark as Delivered', cancelled: 'Cancel Order' };
+const STATUS_ACTIONS = { confirmed: 'Accept Order', processing: 'Start Preparing', shipped: 'Mark as Shipped', delivered: 'Mark as Delivered', cancelled: 'Cancel Order', returned: 'Parcel Came Back' };
 const EVENT_TITLES = {
   placed: 'Order placed', cancel_requested: 'Guest asked for a cancellation link', dispatch_details: 'Dispatch details', address_corrected: 'Address corrected',
-  email_corrected: 'Email address corrected', arrangement: 'Revised delivery arrangement', note: 'Note', access_ended: 'Guest access ended', email_resent: 'Email sent again',
+  email_corrected: 'Email address corrected', arrangement: 'Revised delivery arrangement', note: 'Note', access_ended: 'Guest access ended', email_resent: 'Email sent again', restocked: 'Returned units added to the stock',
 };
 const EMAIL_KINDS = {
   order_received: 'Order received', order_cancelled: 'Order cancelled', cancel_link: 'Cancellation link', order_link: 'New order link', order_shipped: 'Order shipped', delivery_changed: 'Delivery changed',
+  order_returned: 'Order not delivered', shop_new_order: 'Alert to the shop: new order',
 };
 const EMAIL_STATUS = { due: ['badge--warning', 'Waiting'], sent: ['badge--success', 'Sent'], failed: ['badge--danger', 'Failed'], skipped: ['badge--neutral', 'Not needed'] };
 const ARRANGEMENT_TYPES = {
@@ -70,6 +71,20 @@ function changeStatus(order, status) {
       read: ({ showAlert }) => (confirm.control.checked ? { status, version, reason: reason.control.value, confirm: true } : showAlert('Tick the box to confirm.')),
     });
   }
+  if (status === 'returned') {
+    const reason = createField('What happened? *', textInput({ maxlength: 300, placeholder: 'e.g. Refused at the door, nobody at the address' }), { hint: 'For the shop\'s own history. The customer is not told the reason.' });
+    const confirm = createCheckbox('Yes, close this order as returned. This cannot be undone.');
+    return openAction(order, {
+      action: 'status', title: 'Parcel Came Back', isDanger: true, submitLabel: 'Close as Returned', message: 'The order is closed as returned.',
+      fields: { reason },
+      body: [
+        el('p', {}, 'Use this when the courier will not try again. To agree on another attempt, record a revised arrangement instead.'),
+        el('p', { className: 'text-sm text-secondary' }, 'The customer gets an email. The stock does not change yet: add the units afterwards, once someone has checked them.'),
+        reason.wrap, confirm.wrap,
+      ],
+      read: ({ showAlert }) => (confirm.control.checked ? { status, version, reason: reason.control.value, confirm: true } : showAlert('Tick the box to confirm.')),
+    });
+  }
   const consequence = {
     confirmed: 'You accept the order, and the customer can no longer cancel it.',
     processing: 'The order is being packed.',
@@ -96,6 +111,39 @@ function recordPayment(order) {
       if (!amountKobo) return showAlert('Enter the amount received.');
       if (!confirm.control.checked) return showAlert('Tick the box to confirm.');
       return { amountKobo, note: note.control.value, confirm: true, version: order.version };
+    },
+  });
+}
+
+/** Once for each order. Zero is a valid answer for an item that is damaged or missing. */
+function restock(order) {
+  const units = order.items.map((item) => ({
+    item,
+    field: createField(
+      `${[item.nameSnapshot, formatOptions(item.options)].filter(Boolean).join(', ')}: units fit to sell *`,
+      textInput({ type: 'number', min: '0', max: String(item.quantity), step: '1', inputmode: 'numeric' }),
+      { hint: `${item.quantity} sent` }
+    ),
+  }));
+  const note = createField('Who checked them, and in what state are they? *', textInput({ maxlength: 300 }));
+  openAction(order, {
+    action: 'restock', title: 'Add Returned Units to Stock', submitLabel: 'Add to Stock', message: 'The units are in stock again.',
+    fields: { note },
+    body: [
+      el('p', {}, 'Count only what is physically back and can be sold as new. This can be done once for each order.'),
+      units.map(({ field }) => field.wrap), note.wrap,
+    ],
+    read: () => {
+      let isComplete = true;
+      const items = units.map(({ item, field }) => {
+        const quantity = Number(field.control.value);
+        if (field.control.value === '' || !Number.isInteger(quantity) || quantity < 0 || quantity > item.quantity) {
+          field.setError(`Enter a number from 0 to ${item.quantity}.`);
+          isComplete = false;
+        }
+        return { variantId: item.variantId, quantity };
+      });
+      return isComplete ? { items, note: note.control.value, version: order.version } : null;
     },
   });
 }
@@ -238,6 +286,7 @@ function describeEvent({ kind, from, to, details }) {
   if (kind === 'address_corrected') return [`Before: ${formatAddress(details.from)}, ${details.from.phone}`, `After: ${formatAddress(details.to)}, ${details.to.phone}`];
   if (kind === 'email_corrected') return [`${details.from.email} → ${details.to.email}`];
   if (kind === 'email_resent') return [EMAIL_KINDS[details.kind] || details.kind];
+  if (kind === 'restocked') return details.items.map((i) => `${i.sku}: ${i.returned} of ${i.sent} added`);
   if (kind === 'arrangement') {
     return [
       `${ARRANGEMENT_TYPES[details.type]}: ${details.decision === 'applied' ? 'applied' : 'only recorded, not applied'}`,
@@ -271,7 +320,7 @@ function createHistory(order) {
 
 function createEmails(order) {
   return section(
-    'Emails to the Customer',
+    'Emails',
     order.emails.length === 0 ? el('p', { className: 'text-sm text-secondary' }, 'None yet.') : null,
     order.emails.map((email) => {
       const resend = smallButton('Send Again', () => resendEmail(order, email.id, resend));
@@ -292,13 +341,15 @@ function createActions(order) {
     'Next Step',
     order.canRecordPayment ? el('p', { className: 'text-sm text-secondary' }, `${formatNaira(order.totalKobo)} is still to be recorded as received.`) : null,
     order.canRecordPayment ? el('button', { type: 'button', className: 'btn btn--block btn--primary', onClick: () => recordPayment(order) }, 'Record Payment') : null,
-    order.nextStatuses.length === 0 && !order.canRecordPayment ? el('p', { className: 'text-sm text-secondary' }, 'Nothing more to do: this is a final status.') : null,
+    order.canRestock ? el('p', { className: 'text-sm text-secondary' }, 'Once someone has checked the returned goods, add what can be sold again.') : null,
+    order.canRestock ? el('button', { type: 'button', className: 'btn btn--block btn--primary', onClick: () => restock(order) }, 'Add Returned Units to Stock') : null,
+    order.nextStatuses.length === 0 && !order.canRecordPayment && !order.canRestock ? el('p', { className: 'text-sm text-secondary' }, 'Nothing more to do: this is a final status.') : null,
     order.status === 'pending' && !order.nextStatuses.includes('confirmed') ? el('p', { className: 'text-sm text-secondary' }, 'It is confirmed by itself once its payment has been verified.') : null,
     order.nextStatuses.map((status) => {
       const isBlocked = status === 'shipped' && !canShip;
       return [
         isBlocked ? el('p', { className: 'text-sm text-secondary' }, 'Enter the carrier and tracking number before marking it as shipped.') : null,
-        el('button', { type: 'button', className: `btn btn--block ${status === 'cancelled' ? 'btn--danger' : 'btn--primary'}`, disabled: isBlocked, onClick: () => changeStatus(order, status) }, STATUS_ACTIONS[status]),
+        el('button', { type: 'button', className: `btn btn--block ${['cancelled', 'returned'].includes(status) ? 'btn--danger' : 'btn--primary'}`, disabled: isBlocked, onClick: () => changeStatus(order, status) }, STATUS_ACTIONS[status]),
       ];
     })
   );

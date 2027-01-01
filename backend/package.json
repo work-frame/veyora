@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/dev/server.ts",
+    "demo": "docker compose up -d --wait && node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/dev/client-demo.ts",
+    "demo:reset": "docker compose up -d --wait && node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/dev/client-demo.ts --reset",
     "staging": "node --env-file=\"$HOME/veyora-private/staging/api.env\" src/dev/staging.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",

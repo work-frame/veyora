@@ -6,7 +6,7 @@
 | --- | --- |
 | Accounts, catalogue, cart, checkout, orders, guest links, cancelling, saved addresses | Connected |
 | Admin: overview, products, categories, inventory, orders, delivery | Connected |
-| Contact | **No form and no backend.** The page says that nobody can be reached yet, and that its details are placeholders. The old mock form, which only kept messages in the browser, is in the Git history. |
+| Contact | Connected. The form appears only if the server has an address for messages (`CONTACT_EMAIL`), and reports success only once the mail server has accepted the message. |
 | Admin: customers | **No API.** The mock page was removed from the site; it is in the Git history. |
 | Payments, sales figures | Not built (Phase 6) |
 
@@ -24,7 +24,7 @@ The site must be opened through the backend (`npm run dev`, then http://localhos
 
 | Where | What |
 | --- | --- |
-| Contact | Real contact details, or an API and a form. Then link to it from the order and product pages again. |
+| Contact | Real contact details in `js/config.js`. Then link to the page from the order and product pages. |
 | Admin customers | `GET /admin/customers`, then the page |
 | Order page | Payment retry and pending state, with Phase 6 |
 | Product form | Choosing a picture for one version (`imageId`). The API and product page support it. |

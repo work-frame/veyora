@@ -12,6 +12,7 @@ const STATUS = {
   shipped: ['badge--brand', 'Shipped'],
   delivered: ['badge--success', 'Delivered'],
   cancelled: ['badge--danger', 'Cancelled'],
+  returned: ['badge--danger', 'Returned'],
 };
 
 const PAYMENT = {
@@ -30,7 +31,7 @@ export const ORDER_STATUSES = choices(STATUS);
 export const PAYMENT_STATUSES = choices(PAYMENT);
 export const statusLabel = (status) => STATUS[status]?.[1] || PAYMENT[status]?.[1] || status;
 
-export const isDueOnDelivery = (order) => Boolean(order.payOnDelivery) && order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && !order.isTestOrder;
+export const isDueOnDelivery = (order) => Boolean(order.payOnDelivery) && order.paymentStatus === 'unpaid' && !['cancelled', 'returned'].includes(order.status) && !order.isTestOrder;
 
 function badge([className, label] = ['badge--neutral', 'Unknown'], prefix = '') {
   return el('span', { className: `badge ${className}` }, `${prefix}${label}`);

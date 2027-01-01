@@ -16,6 +16,7 @@ import { loadSession } from './modules/auth/auth.guards.ts';
 import { createCartRouter } from './modules/cart/cart.routes.ts';
 import { createCatalogRouter } from './modules/catalog/catalog.routes.ts';
 import { createCheckoutRouter } from './modules/checkout/checkout.routes.ts';
+import { createContactRouter } from './modules/contact/contact.routes.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import { SessionCookie } from './modules/auth/sessions.ts';
 import { createDeliveryRouter } from './modules/delivery/delivery.routes.ts';
@@ -29,7 +30,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from './modules/orders/payment-me
 import { TEST_ORDER_METHOD_ID } from './modules/orders/test-orders.ts';
 
 export interface AppDependencies {
-  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO'>;
+  env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO' | 'ORDER_ALERT_EMAILS' | 'CONTACT_EMAIL'>;
   logger: Logger;
   db: Database;
   mailer: Mailer;
@@ -63,7 +64,7 @@ export function createApp({ env, logger, db, mailer, background, images, payment
   // The payment webhook (Phase 6) has no Origin and needs the raw body, so it
   // must be mounted on the app above this router, not inside it.
   const cookie = new SessionCookie(env.PUBLIC_ORIGIN);
-  const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger });
+  const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS });
   const api = Router();
   api.use(requireSameOrigin(env.PUBLIC_ORIGIN));
   api.use(express.json({ limit: '100kb' }));
@@ -77,9 +78,10 @@ export function createApp({ env, logger, db, mailer, background, images, payment
   api.use(createCartRouter(db, images, env.PUBLIC_ORIGIN));
   api.use(createAddressRouter(db));
   api.use(createDeliveryRouter(db));
-  api.use(createCheckoutRouter(db, images, env.PUBLIC_ORIGIN, paymentMethods, emails));
+  api.use(createCheckoutRouter(db, images, env.PUBLIC_ORIGIN, paymentMethods, emails, (env.ORDER_ALERT_EMAILS ?? []).length > 0));
   api.use(createOrderRouter(db, images, env.PUBLIC_ORIGIN, emails));
   api.use(createGuestOrderRouter({ db, images, publicOrigin: env.PUBLIC_ORIGIN, background, emails }));
+  api.use(createContactRouter(db, mailer, env.CONTACT_EMAIL));
   api.use('/admin', createAdminRouter(db, images, emails, env.DELIVERY_MAX_FEE_KOBO));
   app.use('/api/v1', api);
 

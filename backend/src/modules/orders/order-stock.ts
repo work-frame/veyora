@@ -48,6 +48,11 @@ const TRANSITIONS = {
     status: ['shipped'], payment: ['paid', 'unpaid', 'refunded'],
     to: { status: 'delivered' }, stock: 'unchanged', reason: 'Order delivered',
   },
+  /** Refused at the door or not deliverable. The goods are added back separately, once someone has checked them. */
+  returned: {
+    status: ['shipped'], payment: ['unpaid'],
+    to: { status: 'returned' }, stock: 'unchanged', reason: 'Parcel returned',
+  },
   /** Recorded by an administrator. Being delivered does not mean being paid. */
   paidOnDelivery: {
     status: ['delivered'], payment: ['unpaid'],
@@ -147,6 +152,8 @@ export async function applyToOrder(tx: Database, orderId: string, event: OrderEv
   if (cancelled && to.cancel_reason !== 'provider_refund') await queueEventEmail(tx, orderId, 'order_cancelled', cancelled.id);
   const shipped = events.find((e) => e.to_value === 'shipped');
   if (shipped) await queueEventEmail(tx, orderId, 'order_shipped', shipped.id);
+  const returned = events.find((e) => e.to_value === 'returned');
+  if (returned) await queueEventEmail(tx, orderId, 'order_returned', returned.id);
   if (stock === 'reserve again') {
     const items = await tx.selectFrom('order_items').select('variant_id').where('order_id', '=', orderId).execute();
     const variants = await lockVariants(tx, { ids: items.map((i) => i.variant_id) }, 'change');
@@ -176,6 +183,36 @@ async function reserve(
       .executeTakeFirstOrThrow();
     await recordMovement(tx, variant, { kind: 'order_reserved', onHand: 0, reserved: item.quantity, reason, actorId, reservationId: id });
   }
+}
+
+/**
+ * Adds back units of a returned order that are fit to sell. The database accepts
+ * it once for each order, and never more than was sent.
+ */
+export async function restockReturned(
+  tx: Database, orderId: string, good: Map<string, number>, reason: string, actorId: string,
+): Promise<{ sku: string; sent: number; returned: number }[]> {
+  const sent = await tx
+    .selectFrom('stock_reservations as r')
+    .innerJoin('order_items as i', 'i.id', 'r.order_item_id')
+    .select(['r.id', 'r.variant_id', 'r.quantity', 'i.sku'])
+    .where('i.order_id', '=', orderId)
+    .where('r.status', '=', 'fulfilled')
+    .orderBy('i.sku')
+    .execute();
+  const sentUnits = new Map(sent.map((r) => [r.variant_id, r.quantity]));
+  if (good.size !== sent.length || [...good].some(([variantId, units]) => units > (sentUnits.get(variantId) ?? -1))) {
+    const message = 'Say for each item how many units are fit to sell, and not more than were sent.';
+    throw new AppError('VALIDATION_ERROR', message, { items: message });
+  }
+  const variants = await lockVariants(tx, { ids: sent.map((r) => r.variant_id) }, 'change');
+  for (const variant of variants) {
+    const reservation = sent.find((r) => r.variant_id === variant.id);
+    const units = good.get(variant.id) ?? 0;
+    if (!reservation || units === 0) continue;
+    await recordMovement(tx, variant, { kind: 'order_returned', onHand: units, reserved: 0, reason, actorId, reservationId: reservation.id });
+  }
+  return sent.map((r) => ({ sku: r.sku, sent: r.quantity, returned: good.get(r.variant_id) ?? 0 }));
 }
 
 /** Gives every current reservation of the order its next status, and moves its stock. */

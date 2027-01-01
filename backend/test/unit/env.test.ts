@@ -79,3 +79,13 @@ test('a database on another computer needs verify-full in every mode', () => {
   assert.throws(() => parseEnv({ ...valid, DATABASE_URL: remote }), (err: Error) => /verify-full/.test(err.message) && !err.message.includes('hunter2'));
   parseEnv({ ...valid, DATABASE_URL: `${remote}?sslmode=verify-full` });
 });
+
+test('addresses of the shop are optional, and never half accepted', () => {
+  assert.deepEqual([parseEnv(valid).ORDER_ALERT_EMAILS, parseEnv(valid).CONTACT_EMAIL], [undefined, undefined]);
+  const env = parseEnv({ ...valid, ORDER_ALERT_EMAILS: 'a@shop.example, b@shop.example,', CONTACT_EMAIL: ' hello@shop.example ' });
+  assert.deepEqual([env.ORDER_ALERT_EMAILS, env.CONTACT_EMAIL], [['a@shop.example', 'b@shop.example'], 'hello@shop.example']);
+  const empty = parseEnv({ ...valid, ORDER_ALERT_EMAILS: '', CONTACT_EMAIL: '' });
+  assert.deepEqual([empty.ORDER_ALERT_EMAILS, empty.CONTACT_EMAIL], [[], undefined]);
+  for (const ORDER_ALERT_EMAILS of ['nobody', 'a@shop.example;b@shop.example', 'Ada <a@shop.example>', Array(6).fill('a@shop.example').join(',')]) assert.throws(() => parseEnv({ ...valid, ORDER_ALERT_EMAILS }), /ORDER_ALERT_EMAILS/);
+  for (const CONTACT_EMAIL of ['nobody', 'a@shop.example,b@shop.example']) assert.throws(() => parseEnv({ ...valid, CONTACT_EMAIL }), /CONTACT_EMAIL/);
+});

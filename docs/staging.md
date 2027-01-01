@@ -8,6 +8,7 @@ The shop on this computer, with the hosted staging database and image storage. F
 | --- | --- |
 | Supabase project `veyora-staging` | PostgreSQL 17.12, migrations 0001 to 0013, Row Level Security on all 26 tables, Data API off (confirmed by the owner) |
 | Role `veyora_api` | Has a password, saved only in `api.env`. **Cannot sign in yet** (NOLOGIN): needs the owner's approval. |
+| Migration 0014 | **Not applied.** The current code needs it. |
 | Images | Buckets not created yet |
 | Data | None: no administrator, products or delivery fees |
 | Emails | To the mail catcher on this computer. No provider chosen. |
@@ -30,6 +31,7 @@ Each step changes the hosted project and needs the owner's approval. `private` a
 
 | # | Step | How |
 | --- | --- | --- |
+| 0 | Apply migration 0014 | After a backup: step 8 of "Supabase" in `deployment.md` |
 | 1 | Let the server sign in | `ALTER ROLE veyora_api LOGIN;` as the owner |
 | 2 | Copy the two lines `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `owner.env` to `api.env` | In an editor |
 | 3 | Create the image buckets | `node --env-file="$private/owner.env" backend/dist/cli/prepare-storage.js` |
