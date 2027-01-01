@@ -6,7 +6,7 @@ import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { createPagination } from '../components/pagination.js';
-import { createLostLinkForm, createPaymentBadge, createStatusBadge, createTestBadge } from '../components/order-parts.js';
+import { createLostLinkForm, createCustomerPaymentBadge, createStatusBadge, createTestBadge } from '../components/order-parts.js';
 import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
 import { authService } from '../services/auth.service.js';
@@ -128,7 +128,7 @@ async function renderOrders() {
                 el('div', { className: 'font-mono text-sm', style: { fontWeight: '700' } }, order.orderNumber),
                 el('div', { className: 'text-xs text-muted' }, `Placed ${formatDate(order.createdAt)}`)
               ),
-              el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createPaymentBadge(order))
+              el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status), createCustomerPaymentBadge(order))
             ),
             el(
               'div',

@@ -53,7 +53,7 @@ test('an alert that cannot be sent waits, and does not disturb the order', async
   assert.deepEqual(due, { kind: 'shop_new_order', status: 'due', last_error: 'ECONNECTION' });
   // If the setting is emptied meanwhile, it is dropped instead of failing for ever.
   await h.db.updateTable('order_emails').set({ next_attempt_at: new Date(0) }).where('order_id', '=', id).execute();
-  await createOrderEmailSender({ db: h.db, mailer: { send: async () => {} }, background: new Background(silentLogger), publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger }).sendDue();
+  await createOrderEmailSender({ db: h.db, mailer: { send: async () => {} }, background: new Background(silentLogger), publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger, reviewMode: false }).sendDue();
   assert.equal((await h.db.selectFrom('order_emails').select('status').where('order_id', '=', id).where('kind', '=', 'shop_new_order').executeTakeFirst())?.status, 'skipped');
 });
 

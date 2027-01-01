@@ -6,6 +6,7 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { createOrderSummary } from '../components/order-summary.js';
+import { createReviewAlert, forReview, NO_PAYMENT } from '../components/review-notice.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { authService } from '../services/auth.service.js';
 import { addressService } from '../services/address.service.js';
@@ -15,6 +16,7 @@ import { isValidEmail, isValidNigerianPhone, isNonEmpty } from '../core/validato
 
 /** Offered only by a development server. */
 const TEST_METHOD = 'test_order';
+const PAY_ON_DELIVERY_TEXT = forReview('Nothing is charged, now or later, and nothing will be delivered.', 'Nothing is charged now. We confirm your order, and you pay the full amount when your parcel arrives.');
 const SIGN_IN = './login.html?next=./checkout.html';
 
 const root = document.getElementById('checkout-root');
@@ -217,7 +219,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
         : quote.deliveryOptions.map((option) =>
             radioCard({
               group: 'methodId', value: option.methodId, checked: option.methodId === methodId, title: option.name, price: formatNaira(option.feeKobo),
-              text: `${option.description ? `${option.description}. ` : ''}Estimated ${option.minDays === option.maxDays ? option.minDays : `${option.minDays} to ${option.maxDays}`} working days after your order is confirmed.`,
+              text: `${option.description ? `${option.description}. ` : ''}${forReview('Sample estimate:', 'Estimated')} ${option.minDays === option.maxDays ? option.minDays : `${option.minDays} to ${option.maxDays}`} working days${forReview('. Nothing will be delivered.', ' after your order is confirmed.')}`,
               onChange: () => { methodId = option.methodId; updateQuote(); },
             })
           )
@@ -228,8 +230,8 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
       quote.paymentMethods.length === 0
         ? el('p', { className: 'text-sm text-secondary' }, 'Ordering is not available yet, because no payment method has been set up. Your cart is kept.')
         : quote.paymentMethods.map((method) =>
-            radioCard({ group: 'paymentMethodId', value: method.id, checked: method.id === paymentId, title: method.name,
-              text: method.payOnDelivery && method.id !== TEST_METHOD ? 'Nothing is charged now. We confirm your order, and you pay the full amount when your parcel arrives.' : '',
+            radioCard({ group: 'paymentMethodId', value: method.id, checked: method.id === paymentId, title: forReview(NO_PAYMENT, method.name),
+              text: method.payOnDelivery && method.id !== TEST_METHOD ? PAY_ON_DELIVERY_TEXT : '',
               onChange: () => { paymentId = method.id; render(); },
             })
           ),
@@ -247,7 +249,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
     const hasItemProblem = quote.problems.some((p) => p.variantId !== null);
     submitBtn.disabled = isPlacing || isQuoting || hasItemProblem || quote.paymentMethods.length === 0 || states.length === 0;
     submitBtn.classList.toggle('is-loading', isPlacing);
-    submitBtn.textContent = quote.totalKobo === null ? 'Place Order' : `Place Order · ${formatNaira(quote.totalKobo)}`;
+    submitBtn.textContent = forReview('Place Demo Order', quote.totalKobo === null ? 'Place Order' : `Place Order · ${formatNaira(quote.totalKobo)}`);
     if (hasItemProblem) {
       showAlert(['Some items cannot be ordered as they are. ', el('a', { href: './cart.html', className: 'text-link' }, 'Change your cart'), ' to continue.'], 'warning');
     }
@@ -440,6 +442,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
       createChoice('paymentMethodId', payments)
     ),
     alertBox,
+    createReviewAlert(),
     submitBtn
   );
 

@@ -1,5 +1,6 @@
 /** Homepage motion: reveals on first sight, and the two carousels. Styles are in css/home.css. */
 import { el, replaceContent } from '../core/dom.js';
+import { forReview } from './review-notice.js';
 
 const prefersLessMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -91,7 +92,7 @@ export function createCarousel(slides, { labels, name = 'slides', onChange = () 
 const GHOST_WORDS = [
   ['Naira', 'Prices', 'VAT', 'Included'],
   ['Delivery', 'Fee', 'Shown', 'First'],
-  ['Pay', 'Only', 'On', 'Arrival'],
+  forReview(['Demo', 'Shop', 'No', 'Payment'], ['Pay', 'Only', 'On', 'Arrival']),
 ];
 
 export function initPromises(section) {

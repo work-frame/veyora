@@ -41,7 +41,7 @@
           <div class="lp-glass lp-pay">
             <div class="lp-pay__text">
               <span class="lp-pay__value">₦0</span>
-              <span class="lp-pay__label">to pay before your parcel arrives</span>
+              <span class="lp-pay__label" data-shop-text="to pay before your parcel arrives">to pay in this demo</span>
             </div>
             <span class="lp-pay__icon" id="home-pay-icon" aria-hidden="true"></span>
           </div>
@@ -79,7 +79,7 @@
             </div>
             <div class="lp-promise__slide" data-slide>
               <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&amp;fit=crop&amp;w=800&amp;q=80" srcset="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&amp;fit=crop&amp;w=400&amp;q=80 400w, https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&amp;fit=crop&amp;w=800&amp;q=80 800w" sizes="(max-width: 639px) 224px, 272px" alt="Wireless headphones" width="400" height="533" loading="lazy">
-              <div class="lp-caption"><strong>Pay on delivery</strong><span>You pay the full amount when your parcel arrives.</span></div>
+              <div class="lp-caption"><strong data-shop-text="Pay on delivery">No payment required</strong><span data-shop-text="You pay the full amount when your parcel arrives.">This is a demo. Nothing is charged or delivered.</span></div>
             </div>
           </div>
         </div>
@@ -136,7 +136,7 @@
       <ul class="lp-stats">
         <li data-rise id="stat-products" hidden><strong></strong><span>Products in the shop</span></li>
         <li data-rise style="--i: 1" id="stat-categories" hidden><strong></strong><span>Categories to explore</span></li>
-        <li data-rise style="--i: 2"><strong>₦0</strong><span>Paid before delivery</span></li>
+        <li data-rise style="--i: 2"><strong>₦0</strong><span data-shop-text="Paid before delivery">To pay in this demo</span></li>
         <li data-rise style="--i: 3"><strong>0</strong><span>Accounts needed to order</span></li>
       </ul>
     </section>
@@ -153,11 +153,12 @@
     <!-- How Ordering Works -->
     <section class="lp-block lp-block--steps" aria-labelledby="steps-heading">
       <p class="lp-eyebrow">How ordering works</p>
-      <h2 id="steps-heading" class="lp-heading" data-lines><span class="lp-word"><span>Order now,</span></span> <span class="lp-word"><span>pay when it arrives</span></span></h2>
+      <h2 id="steps-heading" class="lp-heading" data-lines><span class="lp-word"><span data-shop-text="Order now,">Try ordering,</span></span> <span class="lp-word"><span data-shop-text="pay when it arrives">nothing is charged</span></span></h2>
+      <div class="lp-steps__note" data-review-alert></div>
       <ol class="lp-steps">
         <li data-rise><div class="lp-step"><span class="lp-step__n" aria-hidden="true">1</span><h3>Choose your products</h3><p>Add what you need to your cart. You can order without an account.</p></div></li>
         <li data-rise style="--i: 1"><div class="lp-step"><span class="lp-step__n" aria-hidden="true">2</span><h3>See the full price</h3><p>Choose your delivery area, and the fee is added before you order.</p></div></li>
-        <li data-rise style="--i: 2"><div class="lp-step"><span class="lp-step__n" aria-hidden="true">3</span><h3>Pay on delivery</h3><p>We confirm your order and send it. You pay when your parcel arrives.</p></div></li>
+        <li data-rise style="--i: 2"><div class="lp-step"><span class="lp-step__n" aria-hidden="true">3</span><h3 data-shop-text="Pay on delivery">Place a demo order</h3><p data-shop-text="We confirm your order and send it. You pay when your parcel arrives.">No payment is collected, and nothing is delivered.</p></div></li>
       </ol>
     </section>
 

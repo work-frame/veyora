@@ -5,6 +5,7 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { createProductCard } from '../components/product-card.js';
+import { createReviewAlert, forReview } from '../components/review-notice.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { showToast } from '../components/toast.js';
 import { icon } from '../components/icons.js';
@@ -269,10 +270,11 @@ function renderInfo(product, { showImage }) {
       el('div', { className: 'qty-stepper', role: 'group', 'aria-label': 'Quantity selector' }, decBtn, qtyVal, incBtn),
       addBtn
     ),
+    createReviewAlert(),
     el(
       'div',
       { className: 'pdp-promises' },
-      el('div', { className: 'pdp-promise-item' }, icon('truck', { size: 18 }), el('span', {}, 'The delivery fee depends on your area and is shown at checkout.')),
+      el('div', { className: 'pdp-promise-item' }, icon('truck', { size: 18 }), el('span', {}, forReview('A sample delivery fee is shown at checkout. Nothing will be delivered.', 'The delivery fee depends on your area and is shown at checkout.'))),
       el('div', { className: 'pdp-promise-item' }, icon('shield', { size: 18 }), el('span', {}, 'Product prices include VAT. Price and stock are checked again when you order.'))
     )
   );

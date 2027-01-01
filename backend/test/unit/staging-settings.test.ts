@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseEnv } from '../../src/config/env.ts';
+import { assertShopEnvironment, parseEnv } from '../../src/config/env.ts';
 import { stagingSettings } from '../../src/dev/staging-settings.ts';
 
 const CA = '/home/someone/database-ca.crt';
@@ -13,6 +13,8 @@ const source = {
   SMTP_URL: 'smtps://real:secret@mail.example:465',
   ALLOW_TEST_ORDERS: 'true',
   NODE_ENV: 'production',
+  SHOP_ENVIRONMENT: 'staging',
+  REVIEW_MODE: 'true',
 };
 
 test('staging on this computer keeps the database and its protection, and changes the rest', () => {
@@ -31,6 +33,14 @@ test('staging never sends to a real mail server, nor offers test orders', () => 
   const env = parseEnv(stagingSettings(source, CA));
   assert.equal(env.SMTP_URL, 'smtp://127.0.0.1:1026');
   assert.equal(env.ALLOW_TEST_ORDERS, false);
+});
+
+test('staging on this computer is staging, in review mode, and nothing else', () => {
+  const env = parseEnv(stagingSettings(source, CA));
+  assertShopEnvironment(env);
+  assert.deepEqual([env.SHOP_ENVIRONMENT, env.REVIEW_MODE], ['staging', true]);
+  for (const SHOP_ENVIRONMENT of [undefined, '', 'Staging', 'production']) assert.throws(() => stagingSettings({ ...source, SHOP_ENVIRONMENT }, CA), /SHOP_ENVIRONMENT must be "staging"/);
+  for (const REVIEW_MODE of [undefined, '', 'yes', 'TRUE', 'false']) assert.throws(() => stagingSettings({ ...source, REVIEW_MODE }, CA), /REVIEW_MODE must be "true"/);
 });
 
 test('staging refuses the owner, weaker encryption, a local database, missing keys and mixed projects', () => {

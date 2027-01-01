@@ -8,11 +8,14 @@ import type { Logger } from '../../lib/logger.ts';
 /** A database that accepts connections but never answers must count as down, so the check has a limit of its own. */
 const READY_TIMEOUT_MS = 4_000;
 
-export function createHealthRouter(db: Database, logger: Logger, readyTimeoutMs = READY_TIMEOUT_MS): Router {
+/** Which shop this is, for deploy/check-hosted.mjs. Public, and no secret. */
+export interface ShopIdentity { environment: 'staging' | 'production' | null; reviewMode: boolean }
+
+export function createHealthRouter(db: Database, logger: Logger, readyTimeoutMs = READY_TIMEOUT_MS, identity: ShopIdentity = { environment: null, reviewMode: false }): Router {
   const router = Router();
 
   /** Process is running. Must not depend on the database. */
-  router.get('/live', (_req, res) => sendOk(res, { status: 'ok' }));
+  router.get('/live', (_req, res) => sendOk(res, { status: 'ok', ...identity }));
 
   /** Process can serve traffic. */
   router.get('/ready', async (_req, res) => {

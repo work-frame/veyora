@@ -1,5 +1,5 @@
 import { createApp } from './app.ts';
-import { assertServerSecrets, isThisComputer, type Env } from './config/env.ts';
+import { assertServerSecrets, assertShopEnvironment, isThisComputer, type Env } from './config/env.ts';
 import { createDatabase } from './db/pool.ts';
 import { assertRestrictedRole } from './db/restricted-role.ts';
 import { Background } from './lib/background.ts';
@@ -25,6 +25,13 @@ const ORDER_INTERVAL_MS = 60_000;
  */
 export async function startServer(env: Env, testing?: { paymentMethods: readonly PaymentMethod[] }): Promise<void> {
   const logger = createLogger(env);
+  try {
+    assertShopEnvironment(env); // Before anything connects, and for the development server too.
+  } catch (err) {
+    logger.fatal({ err }, 'Could not start server');
+    process.exitCode = 1;
+    return;
+  }
   const db = createDatabase(env, logger);
   const background = new Background(logger);
   const mailer = createSmtpMailer(env);
@@ -61,7 +68,7 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
     background.run('purge-expired-order-access', () => purgeExpiredOrderAccess(db));
   }, PURGE_INTERVAL_MS);
 
-  const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS });
+  const orderEmails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS, reviewMode: env.REVIEW_MODE ?? false });
   const workOnOrders = () => {
     // Separately, so that a slow mail server never delays the release of stock.
     background.run('expire-orders', () => expireOverdueOrders(db, logger));

@@ -52,6 +52,10 @@ const envSchema = z
       .refine((v) => v === '' || mailAddress.test(v), 'must be one email address')
       .transform((v) => v || undefined)
       .optional(),
+    /** Which shop this is: "staging" shows invented data, "production" is the real one. The same value as on Vercel. */
+    SHOP_ENVIRONMENT: z.enum(['staging', 'production']).optional(),
+    /** true while the shop is only being shown: order emails then say that the order is fictional. Goes with reviewNotice in js/config.js. */
+    REVIEW_MODE: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
     SMTP_URL: z.string().regex(/^smtps?:\/\/\S+$/, 'must be an smtp:// or smtps:// URL'),
     MAIL_FROM: z.string().min(3),
     /** Where uploaded product images are kept. Must survive restarts and be backed up. */
@@ -109,6 +113,19 @@ export function assertServerSecrets(env: Env): void {
   if (isReal && env.AUTH_SECRET === LOCAL_AUTH_SECRET) throw new Error('AUTH_SECRET is required: at least 32 random characters, kept in a password manager. See docs/deployment.md.');
   // Without either, all visitors would look like one and share every limit.
   if (env.NODE_ENV === 'production' && !env.PROXY_SECRET && env.TRUST_PROXY_HOPS === 0) throw new Error('PROXY_SECRET is required behind Vercel, or TRUST_PROXY_HOPS behind another proxy. See docs/deployment.md.');
+}
+
+/**
+ * Every server with real customers or a shared database must say which shop it is, and that must fit its emails:
+ * only staging may call orders fictional, and it always must. Two settings, so that one mistake is noticed.
+ */
+export function assertShopEnvironment(env: Pick<Env, 'NODE_ENV' | 'DATABASE_URL' | 'SHOP_ENVIRONMENT' | 'REVIEW_MODE'>): void {
+  const { SHOP_ENVIRONMENT: shop, REVIEW_MODE: reviewMode } = env;
+  const mustSay = env.NODE_ENV === 'production' || !isThisComputer(env.DATABASE_URL);
+  if (mustSay && shop === undefined) throw new Error('SHOP_ENVIRONMENT is required: "staging" for the shop with invented data, "production" for the real one.');
+  if (mustSay && reviewMode === undefined) throw new Error('REVIEW_MODE is required: "true" for staging, "false" for production.');
+  if (shop === 'staging' && reviewMode !== true) throw new Error('SHOP_ENVIRONMENT is "staging", so REVIEW_MODE must be "true": its orders are fictional.');
+  if (shop === 'production' && reviewMode !== false) throw new Error('SHOP_ENVIRONMENT is "production", so REVIEW_MODE must be "false": its orders are real.');
 }
 
 /** Validates configuration. Errors name the variable but never echo its value. */

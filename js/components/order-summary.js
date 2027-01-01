@@ -51,13 +51,13 @@ const TIMELINE_STEPS = [
   { key: 'delivered', label: 'Delivered' },
 ];
 
-export function createOrderTimeline(currentStatus = 'pending') {
+export function createOrderTimeline(currentStatus = 'pending', returnedText = 'The parcel could not be delivered and came back. This order is closed.') {
   if (currentStatus === 'cancelled') {
     return el('div', { className: 'alert alert--danger' }, 'This order has been cancelled.');
   }
 
   if (currentStatus === 'returned') {
-    return el('div', { className: 'alert alert--danger' }, 'The parcel could not be delivered and came back. This order is closed.');
+    return el('div', { className: 'alert alert--danger' }, returnedText);
   }
 
   const currentIdx = Math.max(0, TIMELINE_STEPS.findIndex((s) => s.key === currentStatus));

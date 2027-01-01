@@ -6,8 +6,11 @@ import type { Logger } from '../../lib/logger.ts';
 import type { Mailer, MailMessage } from '../../mail/mailer.ts';
 import { endCancelLinks, issueToken } from './order-access.ts';
 import { appliedArrangements } from './arrangements.ts';
-import { cancelLinkEmail, deliveryChangedEmail, markIfTest, orderCancelledEmail, orderLinkEmail, orderReceivedEmail, orderReturnedEmail, orderShippedEmail, shopNewOrderEmail } from './order-emails.ts';
+import * as shopEmails from './order-emails.ts';
+import * as reviewEmails from './review-emails.ts';
 import { customerCanCancel } from './orders.reader.ts';
+
+const { markIfTest } = shopEmails;
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -27,6 +30,8 @@ export interface OrderEmailDependencies {
   logger: Logger;
   /** Who at the shop is told about new orders. None: nobody is. */
   orderAlertEmails?: readonly string[] | undefined;
+  /** The shop is only being shown: every order is fictional, and its emails say so. Required, so that no caller can forget it. */
+  reviewMode: boolean;
 }
 
 /** A short code for the log and database. The full error could contain the address or the message. */
@@ -42,7 +47,9 @@ export function describeError(err: unknown): { code: string; isPermanent: boolea
   };
 }
 
-export function createOrderEmailSender({ db, mailer, background, publicOrigin, logger, orderAlertEmails = [] }: OrderEmailDependencies) {
+export function createOrderEmailSender({ db, mailer, background, publicOrigin, logger, orderAlertEmails = [], reviewMode }: OrderEmailDependencies) {
+  const texts = reviewMode ? reviewEmails : shopEmails;
+
   /** Takes one due email. Others skip it until the takeover time, so two processes never send the same one. */
   const claim = (): Promise<OrderEmailRow | undefined> =>
     db
@@ -69,7 +76,7 @@ export function createOrderEmailSender({ db, mailer, background, publicOrigin, l
       if (!current || !isStillTrue(email, order)) return null;
       if (email.kind === 'cancel_link') {
         await endCancelLinks(tx, order.id); // From an earlier attempt.
-        return markIfTest(order, cancelLinkEmail(order, publicOrigin, (await issueToken(tx, order.id, 'cancel_link')).token));
+        return markIfTest(order, texts.cancelLinkEmail(order, publicOrigin, (await issueToken(tx, order.id, 'cancel_link')).token));
       }
       // A later arrangement has its own email, and this one would contradict it.
       const arrangement = email.kind === 'delivery_changed' ? (await appliedArrangements(tx, [order.id])).at(-1) : undefined;
@@ -78,13 +85,13 @@ export function createOrderEmailSender({ db, mailer, background, publicOrigin, l
       const items = () => tx.selectFrom('order_items').selectAll().where('order_id', '=', order.id).orderBy('product_name').orderBy('sku').execute();
       if (email.kind === 'shop_new_order') {
         // The setting may have been emptied since the order was placed.
-        return orderAlertEmails.length > 0 ? markIfTest(order, shopNewOrderEmail(order, await items(), publicOrigin, orderAlertEmails)) : null;
+        return orderAlertEmails.length > 0 ? markIfTest(order, texts.shopNewOrderEmail(order, await items(), publicOrigin, orderAlertEmails)) : null;
       }
 
       const token = order.user_id ? null : (await issueToken(tx, order.id, 'view_link')).token;
-      if (email.kind === 'order_link') return token ? markIfTest(order, orderLinkEmail(order, publicOrigin, token)) : null;
-      if (arrangement) return markIfTest(order, deliveryChangedEmail(order, arrangement.arrangement, publicOrigin, token));
-      const write = { order_received: orderReceivedEmail, order_cancelled: orderCancelledEmail, order_shipped: orderShippedEmail, order_returned: orderReturnedEmail }[email.kind as 'order_received'];
+      if (email.kind === 'order_link') return token ? markIfTest(order, texts.orderLinkEmail(order, publicOrigin, token)) : null;
+      if (arrangement) return markIfTest(order, texts.deliveryChangedEmail(order, arrangement.arrangement, publicOrigin, token));
+      const write = { order_received: texts.orderReceivedEmail, order_cancelled: texts.orderCancelledEmail, order_shipped: texts.orderShippedEmail, order_returned: texts.orderReturnedEmail }[email.kind as 'order_received'];
       return markIfTest(order, write(order, await items(), publicOrigin, token));
     });
 

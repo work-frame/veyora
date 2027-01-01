@@ -448,7 +448,7 @@ test('a failed email is sent again once, by whoever is first', async () => {
     await sql`UPDATE order_emails SET status = 'due', finished_at = NULL, attempts_before = 3, next_attempt_at = now() WHERE id = ${emailId}`.execute(tx);
   });
   const background = new Background(silentLogger);
-  const failing = createOrderEmailSender({ db: h.db, mailer: { send: async () => { throw Object.assign(new Error(), { code: 'ECONNECTION' }); } }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger });
+  const failing = createOrderEmailSender({ db: h.db, mailer: { send: async () => { throw Object.assign(new Error(), { code: 'ECONNECTION' }); } }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger, reviewMode: false });
   for (let i = 1; i <= RETRY_AFTER.length + 1; i += 1) {
     assert.equal(await failing.sendDue(), 1);
     const row = await h.db.selectFrom('order_emails').selectAll().where('id', '=', emailId ?? '').executeTakeFirstOrThrow();
@@ -470,7 +470,7 @@ test('of two arrangements waiting to be announced, only the last is sent', async
   await h.background.idle();
   const sent: string[] = [];
   const background = new Background(silentLogger);
-  const worker = createOrderEmailSender({ db: h.db, mailer: { send: async (m) => void sent.push(m.text) }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger });
+  const worker = createOrderEmailSender({ db: h.db, mailer: { send: async (m) => void sent.push(m.text) }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger, reviewMode: false });
   const { createAdminOrderService } = await import('../../src/modules/orders/admin-orders.service.ts');
   const { arrangementBody } = await import('../../src/modules/orders/admin-orders.schemas.ts');
   const service = createAdminOrderService(h.db);

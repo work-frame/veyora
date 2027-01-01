@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { buildSite, findSettingProblems } from '../deploy/build-site.mjs';
+import { buildSite, findSettingProblems, findShopProblems } from '../deploy/build-site.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -13,9 +13,10 @@ test('only what visitors may see is published, and everything the pages need', a
   const folder = await mkdtemp(join(tmpdir(), 'veyora-site-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const out = pathToFileURL(`${folder}/site/`);
-  await buildSite(root, out);
+  await buildSite(root, out, { environment: 'staging' });
+  assert.deepEqual(JSON.parse(await readFile(new URL('environment.json', out), 'utf8')), { environment: 'staging' });
   const files = (await readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(folder.length + 6));
-  for (const file of files) assert.match(file, /^((admin|assets|css|js)\/.+|[a-z-]+\.html|robots\.txt)$/, file);
+  for (const file of files) assert.match(file, /^((admin|assets|css|js)\/.+|[a-z-]+\.html|robots\.txt|environment\.json)$/, file);
   for (const file of files) assert.doesNotMatch(file, /(^|\/)\.|\.(ts|sql|sh|env|md|map|pem|key)$|design-system/, file);
   const have = new Set(files);
   for (const page of files.filter((f) => f.endsWith('.html'))) {
@@ -58,7 +59,24 @@ test('no secret is written in the files for the hosts, and staging and the real 
   }
   assert.match(production, /^    name: veyora-api$/m);
   assert.doesNotMatch(production, /plan: free/);
-  const settings = (file) => [...file.matchAll(/^ +- \{ key.*$/gm)].map((m) => m[0]);
+  assert.match(staging, /key: SHOP_ENVIRONMENT, value: staging \}.*\n.*key: REVIEW_MODE, value: "true"/);
+  assert.match(production, /key: SHOP_ENVIRONMENT, value: production \}.*\n.*key: REVIEW_MODE, value: "false"/);
+  const settings = (file) => [...file.matchAll(/^ +- \{ key.*$/gm)].map((m) => m[0]).filter((line) => !/REVIEW_MODE|SHOP_ENVIRONMENT/.test(line));
   assert.deepEqual(settings(staging), settings(production));
   for (const file of ['vercel.json', 'deploy/vercel.env.example', 'deploy/render.env.example']) assert.doesNotMatch(await read(file), /sb_secret_|[A-Za-z0-9+/]{43}=/);
+});
+
+test('only staging with the notice, and production without it, can be built', () => {
+  const values = { SHOP_ENVIRONMENT: [undefined, '', 'Staging', 'prod', 'staging', 'production'], REVIEW_MODE: [undefined, '', 'yes', 'TRUE', 'true', 'false'] };
+  const built = [];
+  let tried = 0;
+  for (const SHOP_ENVIRONMENT of values.SHOP_ENVIRONMENT) for (const REVIEW_MODE of values.REVIEW_MODE) for (const notice of ['Review version.', null, '']) {
+    for (const branch of [undefined, 'main', 'staging', 'production']) for (const VERCEL_ENV of [undefined, 'preview', 'production']) for (const VEYORA_ALLOW_SEARCH of [undefined, 'true']) {
+      tried += 1;
+      const problems = findShopProblems({ VERCEL: '1', SHOP_ENVIRONMENT, REVIEW_MODE, VERCEL_GIT_COMMIT_REF: branch, VERCEL_ENV, VEYORA_ALLOW_SEARCH }, notice);
+      if (problems.length === 0) built.push(`${SHOP_ENVIRONMENT} ${REVIEW_MODE} ${notice ? 'notice' : 'no notice'}${branch === 'production' ? ' from production' : ''}`);
+    }
+  }
+  assert.equal(tried, 6 * 6 * 3 * 4 * 3 * 2);
+  assert.deepEqual([...new Set(built)].sort(), ['production false no notice', 'production false no notice from production', 'staging true notice']);
 });

@@ -39,7 +39,7 @@ export const markIfTest = (order: OrderRow, message: MailMessage): MailMessage =
       }
     : message;
 
-const naira = (kobo: number) =>
+export const naira = (kobo: number) =>
   `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: kobo % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
 const dateTime = (date: Date) =>
   `${new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'long', timeStyle: 'short' }).format(date)} (Nigerian time)`;
@@ -59,7 +59,7 @@ Total: ${naira(order.total_kobo)}`;
 }
 
 /** For a guest, a fresh secret link. A customer signs in instead. */
-function viewing(order: OrderRow, origin: string, token: string | null): string {
+export function viewing(order: OrderRow, origin: string, token: string | null): string {
   return token
     ? `See your order:\n${origin}/order.html#token=${token}\n\nThe link works for 30 days. Anyone who has it can see this order, so do not share it.`
     : `See your order after signing in:\n${origin}/order.html?id=${order.id}`;

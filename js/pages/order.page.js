@@ -6,8 +6,9 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { confirmDialog } from '../components/modal.js';
-import { createLostLinkForm, createPaymentBadge, createStatusBadge, createTestBadge, isDueOnDelivery } from '../components/order-parts.js';
+import { createLostLinkForm, createCustomerPaymentBadge, createStatusBadge, createTestBadge, isDueOnDelivery } from '../components/order-parts.js';
 import { createOrderSummary, createOrderTimeline } from '../components/order-summary.js';
+import { createReviewAlert, forReview, isReviewVersion, NO_PAYMENT } from '../components/review-notice.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { showToast } from '../components/toast.js';
 import { takeToken } from '../components/token-form.js';
@@ -123,7 +124,7 @@ function createDeliverySection(order) {
     el('p', { className: 'text-sm text-secondary' }, formatAddress(order.shippingAddressSnapshot)),
     el('p', { className: 'text-xs text-muted' }, phoneAndEmail),
     el('p', { className: 'text-xs text-secondary' }, `${order.deliveryMethod}, to ${delivery.areaName}`),
-    ['cancelled', 'returned'].includes(order.status) ? null : el('p', { className: 'text-xs text-secondary' }, `Estimated ${formatDays(delivery.minDays, delivery.maxDays)} after your order is confirmed. This is an estimate, not a guarantee.`),
+    ['cancelled', 'returned'].includes(order.status) ? null : el('p', { className: 'text-xs text-secondary' }, forReview(`Sample estimate: ${formatDays(delivery.minDays, delivery.maxDays)}. Nothing will be delivered.`, `Estimated ${formatDays(delivery.minDays, delivery.maxDays)} after your order is confirmed. This is an estimate, not a guarantee.`)),
     order.deliveryArrangements.map((change) =>
       el(
         'div',
@@ -131,14 +132,14 @@ function createDeliverySection(order) {
         el(
           'div',
           {},
-          el('p', {}, `${formatDate(change.createdAt)}: ${ARRANGEMENTS[change.type]}`),
+          el('p', {}, `${formatDate(change.createdAt)}: ${forReview('The sample delivery details were changed.', ARRANGEMENTS[change.type])}`),
           change.newAddress ? el('p', {}, `New address: ${formatAddress(change.newAddress)}`) : null,
-          el('p', {}, `New estimate: ${formatDays(change.minDays, change.maxDays)} after your order was confirmed. Your delivery fee has not changed.`)
+          el('p', {}, forReview(`New sample estimate: ${formatDays(change.minDays, change.maxDays)}.`, `New estimate: ${formatDays(change.minDays, change.maxDays)} after your order was confirmed. Your delivery fee has not changed.`))
         )
       )
     ),
-    order.carrierName ? el('p', { className: 'text-sm' }, 'Carrier: ', el('strong', {}, order.carrierName)) : null,
-    order.trackingNumber ? el('p', { className: 'text-sm wrap-anywhere' }, 'Tracking number: ', el('strong', { className: 'font-mono' }, order.trackingNumber)) : null,
+    order.carrierName ? el('p', { className: 'text-sm' }, forReview('Sample carrier: ', 'Carrier: '), el('strong', {}, order.carrierName)) : null,
+    order.trackingNumber ? el('p', { className: 'text-sm wrap-anywhere' }, forReview('Sample tracking number: ', 'Tracking number: '), el('strong', { className: 'font-mono' }, order.trackingNumber)) : null,
     order.customerNote ? el('p', { className: 'text-xs text-muted' }, `Note: "${order.customerNote}"`) : null
   );
 }
@@ -176,24 +177,25 @@ function createItemsSection(order) {
 function createNotices(order) {
   const guest = isGuestView(order);
   return [
+    createReviewAlert(),
     justPlaced && !['cancelled', 'returned'].includes(order.status)
       ? el(
           'div',
           { className: 'alert alert--success', role: 'status' },
-          `Thank you! We received your order ${order.orderNumber}. ${guest ? 'We are sending an email with a link to it, so that you can find it again.' : 'You can always find it in your order history.'}`
+          `Thank you! We received your ${forReview('demo order', 'order')} ${order.orderNumber}. ${guest ? 'We are sending an email with a link to it, so that you can find it again.' : 'You can always find it in your order history.'}`
         )
       : null,
     order.isTestOrder
       ? el('div', { className: 'alert alert--warning', role: 'status' }, 'This is a test order. No payment was taken, nothing will be delivered, and the delivery fee is a demonstration value.')
       : null,
-    isDueOnDelivery(order) && order.status !== 'delivered'
+    !isReviewVersion && isDueOnDelivery(order) && order.status !== 'delivered'
       ? el(
           'div',
           { className: 'alert alert--info' },
           `Nothing has been paid yet. You pay ${formatNaira(order.totalKobo)} when your parcel arrives.${order.status === 'pending' ? ' We confirm your order before we send it.' : ''}`
         )
       : null,
-    order.status === 'returned' ? el('div', { className: 'alert alert--info' }, 'Nothing was paid for this order. If you still want these products, please place a new one.') : null,
+    order.status === 'returned' ? el('div', { className: 'alert alert--info' }, forReview('This only shows what a customer sees when an order is returned.', 'Nothing was paid for this order. If you still want these products, please place a new one.')) : null,
     order.status === 'cancelled' && order.cancelReason ? el('div', { className: 'alert alert--info' }, CANCEL_REASONS[order.cancelReason]) : null,
     order.status === 'pending' && order.expiresAt
       ? el('div', { className: 'alert alert--warning' }, `This order is not paid yet. Without payment by ${formatDateTime(order.expiresAt)}, it is cancelled.`)
@@ -219,9 +221,9 @@ function renderOrder(order) {
           el('h1', { className: 'font-mono' }, order.orderNumber),
           el('p', { className: 'section__subtitle' }, `Placed on ${formatDate(order.createdAt)}`)
         ),
-        el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status, 'Order: '), createPaymentBadge(order, 'Payment: '))
+        el('div', { className: 'cluster' }, createTestBadge(order), createStatusBadge(order.status, 'Order: '), createCustomerPaymentBadge(order, 'Payment: '))
       ),
-      el('section', { className: 'card stack', 'aria-label': 'Order progress' }, el('h2', { className: 'h4' }, 'Order Progress'), createOrderTimeline(order.status)),
+      el('section', { className: 'card stack', 'aria-label': 'Order progress' }, el('h2', { className: 'h4' }, 'Order Progress'), createOrderTimeline(order.status, forReview('This demo order was marked as returned, and is closed.', undefined))),
       el(
         'div',
         { className: 'order-detail-grid' },
@@ -234,7 +236,7 @@ function renderOrder(order) {
             subtotalKobo: order.subtotalKobo,
             deliveryFeeKobo: order.deliveryFeeKobo,
             totalKobo: order.totalKobo,
-            note: `Method: ${order.paymentMethod}`,
+            note: forReview(NO_PAYMENT, `Method: ${order.paymentMethod}`),
           }),
           createDeliverySection(order),
           createCancelSection(order),

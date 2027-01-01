@@ -5,6 +5,7 @@
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
 import { createOrderSummary } from '../components/order-summary.js';
+import { createReviewAlert } from '../components/review-notice.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { confirmDialog } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
@@ -179,6 +180,7 @@ async function renderCart() {
         'div',
         { className: 'stack', style: { '--stack-gap': '0.5rem' } },
         hasProblems ? el('p', { className: 'alert alert--warning text-sm', role: 'status' }, 'Some items cannot be bought as they are. Change or remove them to continue. They are not part of the subtotal.') : null,
+        createReviewAlert(),
         hasProblems
           ? el('button', { type: 'button', className: 'btn btn--primary btn--block btn--lg', disabled: true }, 'Proceed to Checkout')
           : el('a', { href: './checkout.html', className: 'btn btn--primary btn--block btn--lg' }, 'Proceed to Checkout'),

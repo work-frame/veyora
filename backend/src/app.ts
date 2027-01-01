@@ -32,7 +32,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from './modules/orders/payment-me
 import { TEST_ORDER_METHOD_ID } from './modules/orders/test-orders.ts';
 
 export interface AppDependencies {
-  env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'PROXY_SECRET' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO' | 'ORDER_ALERT_EMAILS' | 'CONTACT_EMAIL'>;
+  env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'PROXY_SECRET' | 'TRUST_PROXY_HOPS' | 'PUBLIC_ORIGIN' | 'SERVE_FRONTEND' | 'UPLOAD_DIR' | 'DELIVERY_MAX_FEE_KOBO' | 'ORDER_ALERT_EMAILS' | 'SHOP_ENVIRONMENT' | 'REVIEW_MODE' | 'CONTACT_EMAIL'>;
   logger: Logger;
   db: Database;
   mailer: Mailer;
@@ -63,12 +63,12 @@ export function createApp({ env, logger, db, mailer, background, images, payment
     next();
   });
 
-  app.use('/health', createHealthRouter(db, logger));
+  app.use('/health', createHealthRouter(db, logger, undefined, { environment: env.SHOP_ENVIRONMENT ?? null, reviewMode: env.REVIEW_MODE ?? false }));
 
   // The payment webhook (Phase 6) has no Origin and needs the raw body, so it
   // must be mounted on the app above this router, not inside it.
   const cookie = new SessionCookie(env.PUBLIC_ORIGIN);
-  const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS });
+  const emails = createOrderEmailSender({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, logger, orderAlertEmails: env.ORDER_ALERT_EMAILS, reviewMode: env.REVIEW_MODE ?? false });
   const keys = new AuthKeys(env.AUTH_SECRET);
   const api = Router();
   if (env.PROXY_SECRET) api.use(requireProxy(env.PROXY_SECRET, logger));

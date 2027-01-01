@@ -2,7 +2,9 @@
  * Checks the hosted shop from outside, after each release. It changes nothing: it only
  * reads, and sends requests that must be refused.
  *
- *   node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com
+ *   node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com <staging|production>
+ *
+ * The last word is the shop you mean to check, so that it is noticed if both sides are the wrong one.
  *
  * It cannot see how limits count visitors, receive emails or judge the pages: see
  * "After a release" in docs/deployment.md.
@@ -12,7 +14,13 @@ import { pathToFileURL } from 'node:url';
 
 const TIMEOUT_MS = 90_000; // A free instance on Render needs about a minute to wake up.
 
-export async function checkHosted(site, api, { get = fetch } = {}) {
+/** What js/config.js says, read as text: nothing that was downloaded is run. null if it cannot be found. */
+export function hasReviewNotice(config) {
+  const value = /^\s*reviewNotice:\s*(null|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*,/m.exec(config)?.[1];
+  return value === undefined ? null : value !== 'null' && value.length > 2;
+}
+
+export async function checkHosted(site, api, { expected, get = fetch } = {}) {
   const results = [];
   const check = async (what, run) => {
     try {
@@ -40,6 +48,40 @@ export async function checkHosted(site, api, { get = fetch } = {}) {
     const wrong = headers.filter(({ key, value }) => key !== 'Cache-Control' && res.headers.get(key) !== value && !(key === 'Strict-Transport-Security' && res.headers.get(key)));
     return wrong.length ? `missing or different: ${wrong.map((h) => h.key).join(', ')}` : '';
   });
+  // Only these known words are ever repeated, never what was received.
+  const known = (value) => (['staging', 'production'].includes(value) ? value : null);
+  const json = async (url) => { const res = await ask(url); return res.status === 200 ? res.json().catch(() => null) : null; };
+  let website = null;
+  let backend = null;
+  let emails;
+  await check(`the website is ${expected}`, async () => {
+    website = known((await json(`${site}/environment.json`))?.environment);
+    if (!website) return 'it does not say which shop it is. Was it built before this was added?';
+    return website === expected ? '' : `it says ${website}`;
+  });
+  await check(`the API is ${expected}`, async () => {
+    const data = (await json(`${api}/health/live`))?.data;
+    backend = known(data?.environment);
+    emails = data?.reviewMode;
+    if (!backend) return 'it does not say which shop it is. Is an older version running, or SHOP_ENVIRONMENT not set on Render?';
+    return backend === expected ? '' : `it says ${backend}`;
+  });
+  await check('the website and the API belong to the same shop', () => {
+    if (!website || !backend) return 'cannot be compared: one of them does not say';
+    return website === backend ? '' : `MISMATCH: the website is ${website}, but the API is ${backend}. Correct SHOP_ENVIRONMENT, and VEYORA_API_HOST on Vercel`;
+  });
+  await check('the website and the order emails agree whether orders are fictional', async () => {
+    const page = await ask(`${site}/js/config.js`);
+    const notice = page.status === 200 ? hasReviewNotice(await page.text()) : null;
+    if (notice === null) return 'the website does not say: reviewNotice was not found in js/config.js';
+    if (typeof emails !== 'boolean') return 'the API does not say. Is an older version running on Render?';
+    if (notice !== emails) {
+      return notice
+        ? 'MISMATCH: the website says that orders are fictional, but order emails ask for payment'
+        : 'MISMATCH: order emails say that orders are fictional, but the website has no review notice';
+    }
+    return notice === (expected === 'staging') ? '' : `both say that orders are ${notice ? 'fictional' : 'real'}, which is wrong for ${expected}`;
+  });
   for (const path of ['backend/package.json', 'docs/deployment.md', 'project.md', 'vercel.json', '.git/config', 'deploy/build-site.mjs', 'design-system.html']) {
     await check(`${path} is not public`, () => status(404)(`${site}/${path}`));
   }
@@ -66,13 +108,13 @@ export async function checkHosted(site, api, { get = fetch } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [site, api] = process.argv.slice(2);
+  const [site, api, expected] = process.argv.slice(2);
   const isOrigin = (v) => v && URL.canParse(v) && new URL(v).origin === v;
-  if (!isOrigin(site) || !isOrigin(api)) {
-    console.error('Name both addresses, without a slash at the end: node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com');
+  if (!isOrigin(site) || !isOrigin(api) || !['staging', 'production'].includes(expected)) {
+    console.error('Name both addresses, without a slash at the end, and the shop: node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com staging');
     process.exitCode = 1;
   } else {
-    const results = await checkHosted(site, api);
+    const results = await checkHosted(site, api, { expected });
     for (const { what, problem } of results) console.log(`${problem ? 'WRONG' : 'ok   '} ${what}${problem ? `: ${problem}` : ''}`);
     const wrong = results.filter((r) => r.problem).length;
     console.log(wrong ? `${wrong} of ${results.length} checks failed.` : `All ${results.length} checks passed.`);

@@ -28,7 +28,7 @@ test('liveness succeeds even when the database is down', () =>
   withServer(app, async (url) => {
     const res = await fetch(`${url}/health/live`);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, data: { status: 'ok' }, error: null });
+    assert.deepEqual(await res.json(), { ok: true, data: { status: 'ok', environment: null, reviewMode: false }, error: null });
   }));
 
 test('readiness returns 503 without leaking the cause', () =>

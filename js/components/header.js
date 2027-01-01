@@ -14,6 +14,7 @@ import { openDrawer } from './drawer.js';
 import { createEmptyState, createErrorState } from './states.js';
 import { showToast } from './toast.js';
 import { initMotion } from './motion.js';
+import { initReviewNotice } from './review-notice.js';
 import { getAccountLinks, resolveNavState } from './nav-state.js';
 
 /** In this order. Categories come after Shop, and are loaded. */
@@ -234,6 +235,7 @@ function createNavIndicator(nav) {
 export async function initHeader({ activePage = '' } = {}) {
   const mount = document.getElementById('site-header-mount');
   if (!mount) return;
+  initReviewNotice();
 
   const basePath = CONFIG.getBasePath();
   let categories = [];

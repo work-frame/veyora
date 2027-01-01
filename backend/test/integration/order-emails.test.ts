@@ -43,7 +43,7 @@ const placeDue = async (inTransaction: (tx: Database, id: string) => Promise<unk
 };
 function worker(mail: Mailer['send'], logger = silentLogger) {
   const background = new Background(silentLogger);
-  return { background, ...createOrderEmailSender({ db: h.db, mailer: { send: mail }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger }) };
+  return { background, ...createOrderEmailSender({ db: h.db, mailer: { send: mail }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger, reviewMode: false }) };
 }
 const emailsOf = (orderId: string) => h.db.selectFrom('order_emails').selectAll().where('order_id', '=', orderId).orderBy('created_at').execute();
 const states = async (orderId: string) => (await emailsOf(orderId)).map((e) => `${e.kind} ${e.status} ${e.attempts}`);
@@ -78,6 +78,19 @@ test('placing and cancelling send one email each, with the facts and without per
   assert.match(theirs[1]?.text ?? '', /cancelled at your request/);
   for (const m of theirs) assert.ok(m.text.includes(`/order.html?id=${own.id}`) && !m.text.includes('#token='));
   assert.deepEqual(await states(own.id), ['order_received sent 1', 'order_cancelled sent 1']);
+});
+
+test('in review mode the email that is really sent says that the order is fictional', async () => {
+  const sent: MailMessage[] = [];
+  const background = new Background(silentLogger);
+  const { sendDue } = createOrderEmailSender({ db: h.db, mailer: { send: async (m) => void sent.push(m) }, background, publicOrigin: testEnv.PUBLIC_ORIGIN, logger: silentLogger, reviewMode: true });
+  const id = await placeDue();
+  assert.equal(await sendDue(), 1);
+  assert.match(sent[0]?.subject ?? '', /^Demo order .+ received$/);
+  assert.match(sent[0]?.text ?? '', /^This is a demo order\. It is fictional: no payment will be collected and nothing will be delivered\./);
+  assert.doesNotMatch(sent[0]?.text ?? '', /You pay|not paid yet|working days/);
+  assert.equal(await opens(tokenIn(sent[0])), 200, 'its link works');
+  assert.deepEqual(await states(id), ['order_received sent 1']);
 });
 
 test('no email leaves before the order is saved, and none at all if it is not', async () => {
@@ -319,11 +332,11 @@ test('the database refuses inconsistent emails and links', async () => {
 });
 
 /** The real server, as a process of its own. */
-function startServer(smtpUrl: string): { process: ChildProcess; output: () => string; stopped: Promise<number | null> } {
+function startServer(smtpUrl: string, settings: Record<string, string> = {}): { process: ChildProcess; output: () => string; stopped: Promise<number | null> } {
   const child = spawn(process.execPath, [fileURLToPath(new URL('../../src/server.ts', import.meta.url))], {
     env: {
       PATH: process.env.PATH, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(20_000 + Math.floor(Math.random() * 20_000)), LOG_LEVEL: 'info', TRUST_PROXY_HOPS: '0',
-      DATABASE_URL: asApiRole(h.databaseUrl), DATABASE_POOL_MAX: '4', PUBLIC_ORIGIN: testEnv.PUBLIC_ORIGIN, SMTP_URL: smtpUrl, MAIL_FROM: 'Veyora <no-reply@example.test>', UPLOAD_DIR: testEnv.UPLOAD_DIR,
+      DATABASE_URL: asApiRole(h.databaseUrl), DATABASE_POOL_MAX: '4', PUBLIC_ORIGIN: testEnv.PUBLIC_ORIGIN, SMTP_URL: smtpUrl, MAIL_FROM: 'Veyora <no-reply@example.test>', UPLOAD_DIR: testEnv.UPLOAD_DIR, ...settings,
     },
   });
   let output = '';
@@ -355,6 +368,22 @@ test('a killed server\'s email is sent by the next one', async (t) => {
   second.process.kill('SIGTERM');
   assert.equal(await second.stopped, 0);
   assert.equal(smtp.received.length, 1);
+});
+
+test('an email that waited is worded by the real server as its shop requires', async (t) => {
+  for (const [settings, wording] of [[{ SHOP_ENVIRONMENT: 'staging', REVIEW_MODE: 'true' }, /This is a demo order\. It is fictional/], [{ SHOP_ENVIRONMENT: 'production', REVIEW_MODE: 'false' }, /not paid yet/]] as const) {
+    const id = await placeDue();
+    const smtp = await startFakeSmtp(() => 'accept');
+    t.after(() => smtp.close());
+    const server = startServer(smtp.url, settings);
+    t.after(() => server.process.kill('SIGKILL'));
+    await until('sent', async () => (await states(id))[0] === 'order_received sent 1', server.output);
+    server.process.kill('SIGTERM');
+    assert.equal(await server.stopped, 0);
+    const [raw = ''] = smtp.received;
+    const encoded = /base64/i.test(raw) ? Buffer.from(raw.slice(raw.indexOf('\n\n')), 'base64').toString() : raw.replace(/=\n/g, '');
+    assert.match(encoded, wording);
+  }
 });
 
 test('a stopped server finishes the email it is sending before it exits', async (t) => {

@@ -12,7 +12,7 @@
 /* Opening curtain: once per visit, in CSS alone, so it can never stay stuck. */
 .lp-intro {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--review-notice-h, 0px); /* A review notice stays in view. */
   z-index: 200;
   display: flex;
   flex-direction: column;
@@ -110,7 +110,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: max(34rem, calc(100svh - var(--announcement-h) - var(--header-h-mobile) - 1rem));
+  min-height: max(34rem, calc(100svh - var(--announcement-h) - var(--header-h-mobile) - var(--review-notice-h, 0px) - 1rem));
   border-radius: 1.75rem;
   background: var(--color-brand-deep);
   color: #fff;
@@ -204,6 +204,7 @@ li:last-child > .lp-row { border-bottom: 1px solid var(--color-border-strong); }
 .lp-stats strong { display: block; font-size: clamp(3rem, 2rem + 3.4vw, 4.75rem); font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
 .lp-stats span { display: block; margin-top: var(--space-3); font-size: var(--text-sm); color: rgba(255, 255, 255, 0.78); }
 
+.lp-steps__note:not(:empty) { margin-top: var(--space-6); }
 .lp-steps { display: grid; gap: var(--space-4); margin-top: clamp(2rem, 4vw, 3.5rem); }
 .lp-step { height: 100%; padding: 1.75rem; border: 1px solid var(--color-border); border-radius: 1.5rem; background: var(--color-surface); transition: transform 400ms var(--ease-editorial), box-shadow 400ms var(--ease-editorial); }
 .lp-step__n { display: block; margin-bottom: 2.5rem; font-family: var(--font-display); font-size: 2.5rem; font-weight: 600; line-height: 1; color: var(--color-accent); }
@@ -252,7 +253,7 @@ li:last-child > .lp-row { border-bottom: 1px solid var(--color-border-strong); }
 @media (min-width: 1024px) {
   /* The floating navigation lies over the photo. */
   .lp { padding-top: 0; }
-  .lp-hero { min-height: max(36rem, calc(100svh - var(--announcement-h) - 0.75rem)); margin-top: calc(-1 * var(--header-h-desktop)); padding-top: var(--header-h-desktop); }
+  .lp-hero { min-height: max(36rem, calc(100svh - var(--announcement-h) - var(--review-notice-h, 0px) - 0.75rem)); margin-top: calc(-1 * var(--header-h-desktop)); padding-top: var(--header-h-desktop); }
   .lp-stats { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 }
 

@@ -32,6 +32,10 @@ export const CONFIG = Object.freeze({
   // Shown at the top of every page; null for none. Promise nothing that is not decided: delivery areas (D5b) and returns (D24) are not.
   announcement: 'Preview: Veyora is being prepared for launch, and its products are samples',
 
+  // For a version that only shows the shop: on every storefront page, and it cannot be closed.
+  // null for the real shop. With it, deploy/build-site.mjs builds only staging (SHOP_ENVIRONMENT), and without it only production.
+  reviewNotice: 'Review version. The products, prices, delivery and orders are fictional. Nothing will be charged or delivered.',
+
   // Storage keys (non-sensitive client UX only)
   storageKeys: Object.freeze({
     cart: 'veyora_guest_cart_v1',

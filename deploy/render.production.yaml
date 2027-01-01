@@ -19,6 +19,8 @@ services:
       - { key: NODE_VERSION, value: 22.23.5 }
       - { key: HOST, value: 0.0.0.0 } # Render sets PORT itself.
       - { key: DATABASE_POOL_MAX, value: "5" } # Two versions overlap during a deploy.
+      - { key: SHOP_ENVIRONMENT, value: production } # The server does not start unless this and REVIEW_MODE fit.
+      - { key: REVIEW_MODE, value: "false" } # Whether order emails call the order fictional.
       - { key: DATABASE_URL, sync: false }
       - { key: AUTH_SECRET, sync: false }
       - { key: PROXY_SECRET, sync: false }

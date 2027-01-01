@@ -4,6 +4,7 @@
 
 import { orderService } from '../services/order.service.js';
 import { el, replaceContent } from '../core/dom.js';
+import { isReviewVersion, NO_PAYMENT } from './review-notice.js';
 
 const STATUS = {
   pending: ['badge--warning', 'Pending'],
@@ -43,6 +44,8 @@ export const createPaymentBadge = (order, prefix = '') =>
   isDueOnDelivery(order)
     ? badge(order.status === 'delivered' ? ['badge--warning', 'Payment not recorded'] : ['badge--warning', 'Pay on delivery'], prefix)
     : badge(PAYMENT[order.paymentStatus], prefix);
+/** For customers. While the shop is only being shown, no order is due, whatever the shop has recorded. */
+export const createCustomerPaymentBadge = (order, prefix = '') => (isReviewVersion ? badge(['badge--neutral', NO_PAYMENT]) : createPaymentBadge(order, prefix));
 export const createTestBadge = (order) => (order.isTestOrder ? el('span', { className: 'badge badge--danger' }, 'Test order') : null);
 
 /** For guests who lost the email: sends a new link to the order's own address. */
