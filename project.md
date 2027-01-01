@@ -24,6 +24,7 @@
 - The shop for customers and administrators, in a client demonstration with one command: [`docs/demo.md`](docs/demo.md)
 - New on 1 January: returned parcels with a single return of stock (D32, without choosing a policy), alerts to the shop about new orders (D13), the contact form, and migration 0014 for the first two
 - `npm run staging`, safe database commands, answers during an outage
+- New navigation (Magnetic Underline): a floating pill from 1024 px, a flat bar with a menu below. The header now really stays on top while scrolling, which it never did. Tested in Chrome on all 16 storefront pages at 320, 375, 768, 1024 and 1280 px.
 - Staging database: migrations 0001 to 0013 and the restricted role, verified with read-only queries
 
 **Partly done:** staging. The shop has never run against it. Migration 0014 is not applied there.

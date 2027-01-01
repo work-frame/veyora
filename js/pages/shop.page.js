@@ -13,6 +13,7 @@ import { openDrawer } from '../components/drawer.js';
 import { icon } from '../components/icons.js';
 import { catalogService } from '../services/catalog.service.js';
 import { el, replaceContent, formatNaira, debounce } from '../core/dom.js';
+import { emit } from '../core/events.js';
 import { getQueryParam, buildUrl } from '../core/url.js';
 
 const state = {
@@ -48,6 +49,7 @@ function syncUrl() {
     page: state.page > 1 ? state.page : '',
   });
   window.history.replaceState(null, '', nextUrl);
+  emit('shop:filtered'); // The header marks the category or the new arrivals.
 }
 
 function buildFilterContent({ isDrawer = false } = {}) {

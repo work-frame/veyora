@@ -14,12 +14,22 @@ import { openDrawer } from './drawer.js';
 import { createEmptyState, createErrorState } from './states.js';
 import { showToast } from './toast.js';
 import { initMotion } from './motion.js';
+import { resolveNavState } from './nav-state.js';
 
-function createSearchForm({ basePath, placeholder = 'Search products…', idSuffix = 'desktop' }) {
+/** In this order. Categories come after Shop, and are loaded. */
+const NAV_LINKS = [
+  { item: 'home', label: 'Home', href: 'index.html' },
+  { item: 'shop', label: 'Shop', menuLabel: 'Shop All', href: 'shop.html' },
+  { item: 'new', label: 'New Arrivals', href: 'shop.html?sort=newest' },
+  { item: 'about', label: 'About', href: 'about.html' },
+  { item: 'contact', label: 'Contact', href: 'contact.html' },
+];
+
+function createSearchForm({ basePath, placeholder = 'Search products…' }) {
   const input = el('input', {
     type: 'search',
     name: 'q',
-    id: `veyora-search-${idSuffix}`,
+    id: 'veyora-search',
     className: 'search-bar__input',
     placeholder,
     'aria-label': 'Search products',
@@ -175,6 +185,52 @@ async function openMiniCartDrawer(basePath) {
   });
 }
 
+/**
+ * The thin line under the current item. It follows the mouse and then returns.
+ * Measured instead of calculated, because the font arrives later than the page.
+ */
+function createNavIndicator(nav) {
+  const line = el('span', { className: 'site-nav__indicator', 'aria-hidden': 'true' });
+  nav.append(line);
+  let current = null;
+  let shown = null;
+
+  const moveTo = (item, { glide = true } = {}) => {
+    const box = item?.getBoundingClientRect();
+    shown = item;
+    if (!box?.width) { // No current item, or the navigation is hidden on this screen.
+      line.classList.remove('is-visible');
+      return;
+    }
+    // Appears where it belongs, instead of arriving from the last place it was seen.
+    const jump = !glide || !line.classList.contains('is-visible');
+    if (jump) line.classList.add('is-still');
+    const style = getComputedStyle(item);
+    const inset = parseFloat(style.paddingLeft);
+    line.style.transform = `translateX(${box.left - nav.getBoundingClientRect().left + inset}px)`;
+    line.style.width = `${box.width - inset - parseFloat(style.paddingRight)}px`;
+    if (jump) {
+      line.getBoundingClientRect(); // Applies the position before movement is switched on again.
+      line.classList.remove('is-still');
+    }
+    line.classList.add('is-visible');
+  };
+
+  nav.addEventListener('pointerover', (event) => {
+    const item = event.target.closest('.site-nav__link, .site-nav__trigger');
+    if (item && event.pointerType === 'mouse' && item !== shown) moveTo(item);
+  });
+  nav.addEventListener('pointerleave', () => moveTo(current));
+  new ResizeObserver(() => moveTo(current, { glide: false })).observe(nav);
+
+  return {
+    setCurrent(item) {
+      current = item;
+      moveTo(item);
+    },
+  };
+}
+
 export async function initHeader({ activePage = '' } = {}) {
   const mount = document.getElementById('site-header-mount');
   if (!mount) return;
@@ -182,6 +238,8 @@ export async function initHeader({ activePage = '' } = {}) {
   const basePath = CONFIG.getBasePath();
   let categories = [];
   let currentUser = null;
+  let navState = resolveNavState(activePage, window.location.search);
+  const isHere = (page) => window.location.pathname.endsWith(`/${page}`);
 
   // Announcement bar
   const dismissed = readStorage(CONFIG.storageKeys.announcementDismissed, false);
@@ -212,7 +270,7 @@ export async function initHeader({ activePage = '' } = {}) {
 
   // Categories dropdown
   const dropdownId = 'nav-categories-menu';
-  const dropdownPanel = el('div', { id: dropdownId, className: 'nav-dropdown-panel', hidden: true, role: 'menu' });
+  const dropdownPanel = el('div', { id: dropdownId, className: 'nav-dropdown-panel', hidden: true });
 
   const renderCategoryDropdown = () => {
     replaceContent(
@@ -223,7 +281,7 @@ export async function initHeader({ activePage = '' } = {}) {
           {
             href: `${basePath}shop.html?category=${encodeURIComponent(cat.slug)}`,
             className: 'nav-dropdown-panel__link',
-            role: 'menuitem',
+            'aria-current': navState.category === cat.slug ? 'page' : null,
           },
           el('span', {}, cat.name),
           icon('chevronRight', { size: 14 })
@@ -239,9 +297,9 @@ export async function initHeader({ activePage = '' } = {}) {
       className: 'site-nav__trigger',
       'aria-expanded': 'false',
       'aria-controls': dropdownId,
-      'aria-haspopup': 'true',
       onClick: (event) => {
         event.stopPropagation();
+        closeSearch();
         const isOpen = catTrigger.getAttribute('aria-expanded') === 'true';
         catTrigger.setAttribute('aria-expanded', String(!isOpen));
         dropdownPanel.hidden = isOpen;
@@ -251,45 +309,49 @@ export async function initHeader({ activePage = '' } = {}) {
     icon('chevronDown', { size: 15 })
   );
 
+  const closeDropdown = () => {
+    catTrigger.setAttribute('aria-expanded', 'false');
+    dropdownPanel.hidden = true;
+  };
   document.addEventListener('click', (event) => {
-    if (!dropdownPanel.hidden && !dropdownPanel.contains(event.target) && event.target !== catTrigger) {
-      catTrigger.setAttribute('aria-expanded', 'false');
-      dropdownPanel.hidden = true;
-    }
+    if (!dropdownPanel.hidden && !dropdownPanel.contains(event.target) && !catTrigger.contains(event.target)) closeDropdown();
+  });
+  const dropdown = el('div', { className: 'site-nav__dropdown' }, catTrigger, dropdownPanel);
+  // Leaving it with the Tab key, too.
+  dropdown.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) closeDropdown();
   });
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !dropdownPanel.hidden) {
-      catTrigger.setAttribute('aria-expanded', 'false');
-      dropdownPanel.hidden = true;
+      closeDropdown();
       catTrigger.focus();
     }
   });
 
-  // Account link (dynamic label when signed in)
-  const accountLabel = el('span', { className: 'account-trigger__label' }, 'Account');
+  // Account link. Its name for screen readers, and the tooltip, say who is signed in.
   const accountLink = el(
     'a',
     {
       href: `${basePath}login.html`,
-      className: 'account-trigger',
+      className: 'icon-btn site-header__account',
       'aria-label': 'Sign in or account',
+      'aria-current': ['account', 'login', 'register'].includes(activePage) ? 'page' : null,
     },
-    icon('user', { size: 20 }),
-    accountLabel
+    icon('user', { size: 20 })
   );
 
   const syncAuthUI = (user) => {
     currentUser = user;
     if (user) {
       const firstName = (user.fullName || 'Account').split(' ')[0];
-      accountLabel.textContent = firstName;
       accountLink.setAttribute('href', `${basePath}account.html`);
       accountLink.setAttribute('aria-label', `My account (${firstName})`);
+      accountLink.title = `My account (${firstName})`;
     } else {
-      accountLabel.textContent = 'Account';
       accountLink.setAttribute('href', `${basePath}login.html`);
       accountLink.setAttribute('aria-label', 'Sign in to Veyora');
+      accountLink.title = 'Sign in';
     }
   };
   on('auth:changed', syncAuthUI);
@@ -300,7 +362,7 @@ export async function initHeader({ activePage = '' } = {}) {
     'button',
     {
       type: 'button',
-      className: 'icon-btn',
+      className: ['cart', 'checkout'].includes(activePage) ? 'icon-btn is-current' : 'icon-btn',
       'aria-label': 'Open shopping cart, 0 items',
       onClick: () => openMiniCartDrawer(basePath),
     },
@@ -329,67 +391,100 @@ export async function initHeader({ activePage = '' } = {}) {
     if (res.ok) updateCartUI(res.data);
   });
 
-  // Mobile search panel
-  const mobileSearchPanel = el(
+  // Search: an icon that opens the field below the header, on every screen.
+  const searchPanel = el(
     'div',
-    { id: 'mobile-search-panel', className: 'mobile-search-panel', hidden: true },
-    el('div', { className: 'container' }, createSearchForm({ basePath, idSuffix: 'mobile' }))
+    { id: 'site-search-panel', className: 'site-search', hidden: true },
+    el('div', { className: 'site-search__inner' }, createSearchForm({ basePath }))
   );
-
-  const mobileSearchBtn = el(
+  const searchInput = searchPanel.querySelector('input');
+  const searchBtn = el(
     'button',
     {
       type: 'button',
-      className: 'icon-btn site-header__search-mobile-btn',
-      'aria-label': 'Toggle search',
+      className: 'icon-btn',
+      'aria-label': 'Search products',
       'aria-expanded': 'false',
-      'aria-controls': 'mobile-search-panel',
+      'aria-controls': 'site-search-panel',
       onClick: () => {
-        const isOpen = mobileSearchBtn.getAttribute('aria-expanded') === 'true';
-        mobileSearchBtn.setAttribute('aria-expanded', String(!isOpen));
-        mobileSearchPanel.hidden = isOpen;
-        if (!isOpen) mobileSearchPanel.querySelector('input')?.focus();
+        if (!searchPanel.hidden) return closeSearch();
+        closeDropdown();
+        searchBtn.setAttribute('aria-expanded', 'true');
+        searchPanel.hidden = false;
+        searchInput.focus();
+        searchInput.select();
+        return undefined;
       },
     },
     icon('search', { size: 20 })
   );
+  function closeSearch() {
+    searchBtn.setAttribute('aria-expanded', 'false');
+    searchPanel.hidden = true;
+  }
+  document.addEventListener('click', (event) => {
+    if (!searchPanel.hidden && !searchPanel.contains(event.target) && !searchBtn.contains(event.target)) closeSearch();
+  });
+  searchPanel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault(); // Otherwise the browser empties the field first.
+    closeSearch();
+    searchBtn.focus();
+  });
+  // What was searched for can be changed without typing it again.
+  if (activePage === 'shop') searchInput.value = new URLSearchParams(window.location.search).get('q') || '';
+  if (searchInput.value) searchInput.dispatchEvent(new Event('input'));
 
   // Mobile nav drawer
   const openMobileNav = () => {
+    closeSearch();
+    const link = (href, label, isCurrent = false, extra = null) =>
+      el('a', { href: `${basePath}${href}`, className: 'drawer-nav__link', 'aria-current': isCurrent ? 'page' : null }, label, extra);
     openDrawer({
       title: 'Menu',
       side: 'left',
       content: el(
         'nav',
-        { className: 'drawer-nav', 'aria-label': 'Mobile navigation' },
-        el('a', { href: `${basePath}index.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'home' ? 'page' : null }, 'Home'),
-        el('a', { href: `${basePath}shop.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'shop' ? 'page' : null }, 'Shop All'),
-        el('a', { href: `${basePath}about.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'about' ? 'page' : null }, 'About'),
-        el('a', { href: `${basePath}contact.html`, className: 'drawer-nav__link', 'aria-current': activePage === 'contact' ? 'page' : null }, 'Contact'),
-        el('div', { className: 'drawer-nav__section-title' }, 'Categories'),
-        categories.map((cat) =>
-          el(
-            'a',
-            { href: `${basePath}shop.html?category=${encodeURIComponent(cat.slug)}`, className: 'drawer-nav__link' },
-            cat.name,
-            icon('chevronRight', { size: 15 })
-          )
-        ),
+        { className: 'drawer-nav drawer-nav--store', 'aria-label': 'Mobile navigation' },
+        NAV_LINKS.map(({ item, href, menuLabel, label }) => link(href, menuLabel || label, navState.item === item)),
+        categories.length > 0 ? el('div', { className: 'drawer-nav__section-title' }, 'Categories') : null,
+        categories.map((cat) => link(`shop.html?category=${encodeURIComponent(cat.slug)}`, cat.name, navState.category === cat.slug, icon('chevronRight', { size: 15 }))),
         el('div', { className: 'drawer-nav__section-title' }, 'Account'),
         currentUser
-          ? [
-              el('a', { href: `${basePath}account.html`, className: 'drawer-nav__link' }, 'My Account'),
-              el('a', { href: `${basePath}orders.html`, className: 'drawer-nav__link' }, 'Order History'),
-            ]
-          : [
-              el('a', { href: `${basePath}login.html`, className: 'drawer-nav__link' }, 'Sign In'),
-              el('a', { href: `${basePath}register.html`, className: 'drawer-nav__link' }, 'Create Account'),
-            ],
-        el('a', { href: `${basePath}cart.html`, className: 'drawer-nav__link' }, 'Shopping Cart'),
-        el('a', { href: `${basePath}admin/index.html`, className: 'drawer-nav__link' }, 'Admin Dashboard')
+          ? [link('account.html', 'My Account', isHere('account.html')), link('orders.html', 'Order History', isHere('orders.html'))]
+          : [link('login.html', 'Sign In', isHere('login.html')), link('register.html', 'Create Account', isHere('register.html'))],
+        link('cart.html', 'Shopping Cart', isHere('cart.html')),
+        link('admin/index.html', 'Admin Dashboard')
       ),
     });
   };
+
+  const navItems = {};
+  const nav = el(
+    'nav',
+    { className: 'site-nav', 'aria-label': 'Primary navigation' },
+    NAV_LINKS.flatMap(({ item, href, label }) => {
+      navItems[item] = el('a', { href: `${basePath}${href}`, className: 'site-nav__link' }, label);
+      return item === 'shop' ? [navItems.shop, dropdown] : [navItems[item]];
+    })
+  );
+  navItems.categories = catTrigger;
+  const indicator = createNavIndicator(nav);
+
+  const showCurrent = () => {
+    for (const [item, node] of Object.entries(navItems)) {
+      // The button opens a list that contains the current page, so it is not the page itself.
+      if (item === navState.item) node.setAttribute('aria-current', item === 'categories' ? 'true' : 'page');
+      else node.removeAttribute('aria-current');
+    }
+    indicator.setCurrent(navItems[navState.item] || null);
+  };
+  // The shop page changes category and sorting without loading again.
+  on('shop:filtered', () => {
+    navState = resolveNavState(activePage, window.location.search);
+    renderCategoryDropdown();
+    showCurrent();
+  });
 
   const headerEl = el(
     'header',
@@ -406,6 +501,7 @@ export async function initHeader({ activePage = '' } = {}) {
             type: 'button',
             className: 'icon-btn site-header__menu-btn',
             'aria-label': 'Open menu',
+            'aria-haspopup': 'dialog',
             onClick: openMobileNav,
           },
           icon('menu', { size: 22 })
@@ -417,27 +513,14 @@ export async function initHeader({ activePage = '' } = {}) {
           el('span', {}, CONFIG.appName)
         )
       ),
-      el(
-        'nav',
-        { className: 'site-nav', 'aria-label': 'Primary navigation' },
-        el('a', { href: `${basePath}shop.html`, className: 'site-nav__link', 'aria-current': activePage === 'shop' ? 'page' : null }, 'Shop'),
-        el('div', { className: 'site-nav__dropdown' }, catTrigger, dropdownPanel),
-        el('a', { href: `${basePath}about.html`, className: 'site-nav__link', 'aria-current': activePage === 'about' ? 'page' : null }, 'About'),
-        el('a', { href: `${basePath}contact.html`, className: 'site-nav__link', 'aria-current': activePage === 'contact' ? 'page' : null }, 'Contact')
-      ),
-      el(
-        'div',
-        { className: 'site-header__actions' },
-        el('div', { className: 'site-header__search-desktop' }, createSearchForm({ basePath, idSuffix: 'desktop' })),
-        mobileSearchBtn,
-        accountLink,
-        cartBtn
-      )
+      nav,
+      el('div', { className: 'site-header__actions' }, searchBtn, accountLink, cartBtn)
     ),
-    mobileSearchPanel
+    searchPanel
   );
 
   replaceContent(mount, announcementEl, headerEl);
+  showCurrent();
 
   const [catRes, initialCart, userRes] = await Promise.all([
     catalogService.listCategories(),
