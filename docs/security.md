@@ -206,3 +206,11 @@ server needs these rights for sign-in and password changes. It still cannot writ
 `users.disabled_at`, so it cannot promote an account.
 
 Staging rules: test data only, no real customer details, and an administrator password used nowhere else.
+
+## Accepted risk: product images are public
+
+Accepted for staging on 1 January 2027. Review before launch.
+
+Anyone who has an image's address can open it, including images of draft and archived products.
+Random names make addresses hard to guess, but unpublishing a product does not revoke one.
+Never upload confidential or pre-release material.
