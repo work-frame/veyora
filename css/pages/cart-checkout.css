@@ -142,7 +142,51 @@
   font-size: var(--text-sm);
   display: flex;
   align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  list-style: none;
+}
+
+.summary-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary-accordion__title {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-accordion__total {
+  margin-left: auto;
+  text-align: right;
+}
+
+.summary-accordion__arrow {
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.summary-accordion[open] .summary-accordion__arrow {
+  transform: rotate(180deg);
+}
+
+.checkout-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.checkout-total__row {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 600;
+}
+
+.checkout-total__row strong {
+  font-size: var(--text-h3);
 }
 
 .summary-accordion__body {
@@ -188,5 +232,12 @@
 @media (max-width: 1023px) {
   .desktop-only-summary {
     display: none;
+  }
+
+  /* With smaller text, an iPhone zooms in when a field is tapped. */
+  .checkout-section .input,
+  .checkout-section .select,
+  .checkout-section .textarea {
+    font-size: 1rem;
   }
 }

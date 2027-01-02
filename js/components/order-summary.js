@@ -9,6 +9,7 @@ export function createOrderSummary({
   subtotalKobo = 0,
   deliveryFeeKobo = null,
   totalKobo = null,
+  deliveryText = 'Calculated at checkout', // While the fee is not known
   actionNode = null,
   note = 'Final delivery fees, inventory, and totals are confirmed by the server at checkout.',
 }) {
@@ -28,7 +29,7 @@ export function createOrderSummary({
         'div',
         { className: 'order-summary__row' },
         el('span', {}, 'Delivery'),
-        el('strong', {}, typeof deliveryFeeKobo === 'number' ? formatNaira(deliveryFeeKobo) : 'Calculated at checkout')
+        el('strong', {}, typeof deliveryFeeKobo === 'number' ? formatNaira(deliveryFeeKobo) : deliveryText)
       )
     ),
     el('hr', { className: 'order-summary__divider' }),

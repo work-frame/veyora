@@ -236,6 +236,7 @@ Every component is built from semantic HTML, BEM-like scoped CSS classes (`.btn`
 | --- | --- | --- | --- |
 | **Buttons** | `.btn` | `primary`, `secondary`, `outline`, `ghost`, `danger`, `icon`; sizes `sm`, `md`, `lg`; states `hover`, `focus-visible`, `disabled`, `is-loading` | Minimum `44px` tap target on mobile; loading state swaps label with CSS spinner and sets `aria-busy="true"` |
 | **Form Field** | `.field` | Text, email, password (with show/hide toggle), `tel` (`+234` / local hint), select, textarea, checkbox, radio-card | Explicit `<label for>`, `aria-describedby` linking helper & error text, `aria-invalid="true"` on failure |
+| **Searchable List** | `createCombobox()` | Closed, open, filtered, no match, disabled. Opens above the field only when there is too little room below. | For one choice from a list that the API supplies; used for the state at checkout. `role="combobox"` with a `listbox`; focus stays in the field and `aria-activedescendant` names the highlighted option; the number of results is read out. Matches the beginning of any word. Arrow keys move, Enter and Tab choose, Escape closes. Unfinished text is never accepted: the last choice comes back. Rows of `44px`. |
 | **Search Bar** | `.search-bar` | Inline header/shop bar, mobile expandable overlay, clear (`×`) button | `role="search"`, debounced input (`250ms`), submit works with Enter |
 | **Quantity Stepper** | `.qty-stepper` | Min `1`, max = available stock; disabled buttons at bounds | `aria-label="Decrease quantity"` / `"Increase quantity"`, live numeric validation |
 | **Product Card** | `createProductCard()` | Default, On Sale, New, Low Stock, Out of Stock, Skeleton | `4:5` image container, category eyebrow, 2-line title clamp, tabular `₦` price + optional struck-through compare price, compact quick-add or "View Product" |
@@ -245,7 +246,7 @@ Every component is built from semantic HTML, BEM-like scoped CSS classes (`.btn`
 | **Breadcrumbs** | `createBreadcrumbs()` | Trail with `aria-current="page"` on final node | `<nav aria-label="Breadcrumb"><ol>` |
 | **Pagination** | `createPagination()` | Prev, numbered pages (truncated window), Next, summary count | Also supports optional "Load more" mode; updates URL query string |
 | **Cart Line Item** | `createCartItemRow()` | Standard, Low-stock warning, Unavailable/price-changed warning | Image thumbnail, title link, unit price, stepper, line total, remove button |
-| **Order Summary** | `createOrderSummary()` | Cart, Checkout, Order Detail (read-only) | Clear breakdown: Subtotal, Delivery Fee (or *"Calculated at checkout"*), Total; notice that final totals are confirmed server-side |
+| **Order Summary** | `createOrderSummary()` | Cart, Checkout, Order Detail (read-only) | Clear breakdown: Subtotal, Delivery Fee (or *"Calculated at checkout"*; at checkout itself, what to choose next), Total; notice that final totals are confirmed server-side |
 | **Order Status Timeline** | `createOrderTimeline()` | `pending` → `confirmed` → `processing` → `shipped` → `delivered` (or `cancelled`) | Uses accessible `<ol>` with current step marked via `aria-current="step"` |
 | **KPI Stat Card** | `createKpiCard()` | Normal, Alert/Attention, Empty (`—`), Skeleton | Shows **real data only**; displays subtle `No data yet` or `—` when zero/unavailable |
 | **Admin Data Table** | `.data-table` | Sortable headers, row selection (optional), status badge, action menu | Wrapped in `.table-scroll` horizontally scrollable container; optional compact card mode on narrow mobile |
@@ -335,12 +336,12 @@ For a Vanilla HTML/CSS/JS commercial e-commerce storefront, a clean **Multi-Page
 
 #### Page 5: Checkout (`checkout.html`)
 - Minimal distraction-free checkout header option (Logo + `Back to Cart` + secure indicator) while keeping Veyora identity.
-- **2-Column Desktop Layout** (form `1fr` + sticky Order Summary `380px`; mobile places collapsible Order Summary accordion at top + form below):
+- **2-Column Desktop Layout** (form `1fr` + sticky Order Summary `380px`; mobile places collapsible Order Summary accordion at top, with an arrow, the number of items and the total, + form below):
   1. **Contact Details:** Full Name, Email, Phone Number (`+234` / local Nigerian format validation).
-  2. **Delivery Address:** Saved address selector (for logged-in users with addresses) OR new address form — Street Address, Landmark (very practical for Nigerian logistics!), City / Town, State (dropdown of all 36 Nigerian States + FCT), Optional Delivery Note.
+  2. **Delivery Address:** Saved address selector (for logged-in users with addresses) OR new address form — State (searchable list of only the states that `GET /delivery-areas` returns, never a list in the frontend) and Delivery Area with the places it covers, first because they decide the fee; then Street Address, City / Town, Landmark (very practical for Nigerian logistics!), Optional Delivery Note. If no state is returned, the page shows only *"Delivery is not available yet. Your cart is kept."*, the two disabled fields and **Check Again**. An API error is not that: it shows the error panel with **Try Again**.
   3. **Delivery Method:** Radio cards (e.g. Standard Delivery / Express Delivery / Pickup — rendered dynamically from `estimateDelivery()` contract, never hardcoded production fees).
   4. **Payment Method:** Radio cards styled cleanly — **actual methods depend on Open Decision #2** (e.g., Card / Transfer via Paystack, Bank Transfer, Pay on Delivery). Clear notice before payment redirect/confirmation.
-  5. **Review & Place Order:** Primary **Place Order** button with loading guard preventing double submission.
+  5. **Review & Place Order:** The total is repeated above the primary **Place Order** button, which has a loading guard preventing double submission. In a review version one short line there says that the order is a demo; the fixed notice says the rest.
 - Inline validation on blur & submit, auto-scroll + focus to first invalid field.
 
 #### Page 6: Login (`login.html`)

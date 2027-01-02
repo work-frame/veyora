@@ -5,8 +5,10 @@
 
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
+import { createCombobox } from '../components/combobox.js';
+import { icon } from '../components/icons.js';
 import { createOrderSummary } from '../components/order-summary.js';
-import { createReviewAlert, forReview, NO_PAYMENT } from '../components/review-notice.js';
+import { forReview, NO_PAYMENT } from '../components/review-notice.js';
 import { createEmptyState, createErrorState } from '../components/states.js';
 import { authService } from '../services/auth.service.js';
 import { addressService } from '../services/address.service.js';
@@ -17,6 +19,7 @@ import { isValidEmail, isValidNigerianPhone, isNonEmpty } from '../core/validato
 /** Offered only by a development server. */
 const TEST_METHOD = 'test_order';
 const PAY_ON_DELIVERY_TEXT = forReview('Nothing is charged, now or later, and nothing will be delivered.', 'Nothing is charged now. We confirm your order, and you pay the full amount when your parcel arrives.');
+const NO_DELIVERY = 'Delivery is not available yet. Your cart is kept.';
 const SIGN_IN = './login.html?next=./checkout.html';
 
 const root = document.getElementById('checkout-root');
@@ -81,17 +84,21 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
   let hasQuoteFailed = false;
 
   const fields = {};
-  const createField = (name, label, control, { required = true, hint = '' } = {}) => {
+  /** `hint` is a text or an element. `wrap` is what to show when the control is part of something larger. */
+  const createField = (name, label, control, { required = true, hint = '', wrap = control } = {}) => {
     const error = el('p', { id: `co-err-${name}`, className: 'field__error', hidden: true });
+    const hintEl = typeof hint === 'string' && hint ? el('p', { className: 'field__hint' }, hint) : hint || null;
+    if (hintEl) hintEl.id = `co-hint-${name}`;
     control.id = `co-${name}`;
-    control.setAttribute('aria-describedby', error.id);
+    control.setAttribute('aria-describedby', [hintEl?.id, error.id].filter(Boolean).join(' '));
+    if (required) control.setAttribute('aria-required', 'true');
     fields[name] = { control, error };
     return el(
       'div',
       { className: 'field' },
       el('label', { for: control.id, className: 'field__label' }, label, required ? el('span', { className: 'field__required' }, '*') : null),
-      control,
-      hint ? el('p', { className: 'field__hint' }, hint) : null,
+      wrap,
+      hintEl,
       error
     );
   };
@@ -125,16 +132,29 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
   const landmark = input({ maxlength: 200, placeholder: 'e.g. Opposite Central Mall' });
   const city = input({ maxlength: 100, placeholder: 'e.g. Ikeja, Lekki, Maitama', autocomplete: 'address-level2' });
   const note = el('textarea', { className: 'textarea', maxlength: 500, placeholder: 'Optional delivery directions…', style: { minHeight: '84px' } });
-  const stateSelect = el('select', { className: 'select' });
+  const stateBox = createCombobox({
+    label: 'States we deliver to',
+    describeCount: (n) => `${n} ${n === 1 ? 'state' : 'states'} available.`,
+    describeNoMatch: (search) => `We don't deliver to a state matching '${search}'.`,
+    onChange: () => { areaId = ''; methodId = ''; clearError(stateBox.input); fillAreas(); updateQuote(); },
+  });
   const areaSelect = el('select', { className: 'select' });
   const methods = el('div', { className: 'stack', role: 'radiogroup', 'aria-label': 'Delivery method' });
   const payments = el('div', { className: 'stack', role: 'radiogroup', 'aria-label': 'Payment method' });
-  const areaNote = el('p', { className: 'text-xs text-secondary', 'aria-live': 'polite' });
+  const areaNote = el('p', { className: 'field__hint', 'aria-live': 'polite' });
+  const noDelivery = el(
+    'div',
+    { className: 'alert alert--warning', role: 'status', hidden: true },
+    icon('truck'),
+    el('div', {}, el('strong', {}, NO_DELIVERY), el('p', {}, 'We do not deliver to any state at the moment, so an order cannot be placed.'))
+  );
   const alertBox = el('div', { role: 'alert', hidden: true });
   const submitBtn = el('button', { type: 'submit', className: 'btn btn--primary btn--lg btn--block' });
   const summaryDesktop = el('div', { className: 'desktop-only-summary sticky-summary', 'aria-live': 'polite' });
   const summaryMobile = el('div', { className: 'summary-accordion__body' });
-  const summaryMobileTotal = el('span', { className: 'tabular-nums' });
+  const summaryMobileCount = el('span', { className: 'text-xs text-secondary' });
+  const summaryMobileTotal = el('span', { className: 'summary-accordion__total tabular-nums' });
+  const finalTotal = el('div', { className: 'checkout-total' });
   const itemCount = () => quote.items.reduce((count, item) => count + item.quantity, 0);
 
   const showAlert = (message, type = 'danger') => {
@@ -160,6 +180,12 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
         text ? el('p', { className: 'text-xs text-secondary', style: { marginTop: '2px' } }, text) : null
       )
     );
+
+  const describeMissingFee = () => {
+    if (states.length === 0) return 'Not available yet';
+    if (!areaId) return 'Choose your area';
+    return isQuoting ? 'Calculating…' : 'Choose your method';
+  };
 
   const createSummary = () =>
     el(
@@ -194,21 +220,22 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
         subtotalKobo: quote.subtotalKobo,
         deliveryFeeKobo: quote.delivery?.feeKobo ?? null,
         totalKobo: quote.totalKobo,
+        deliveryText: describeMissingFee(),
         note: quote.delivery
           ? `${quote.delivery.name} to ${quote.delivery.areaName}. Product prices include VAT.`
-          : 'Choose your delivery area and method to see the total. Product prices include VAT.',
+          : `${states.length === 0 ? NO_DELIVERY : 'Choose your delivery area and method to see the total.'} Product prices include VAT.`,
       })
     );
 
   const render = () => {
     // The choices are drawn again. Someone using the keyboard must not lose their place.
     const focusedGroup = [methods, payments].find((group) => group.contains(document.activeElement));
-    const state = states.find((s) => s.state === stateSelect.value);
+    const state = states.find((s) => s.state === stateBox.value);
     const area = state?.areas.find((a) => a.id === areaId);
     areaNote.textContent = area?.covers ? `Covers: ${area.covers}` : '';
 
     let placeholder = '';
-    if (states.length === 0) placeholder = 'We do not deliver anywhere yet.';
+    if (states.length === 0) placeholder = 'Delivery is not available yet.';
     else if (!areaId) placeholder = 'Choose your state and delivery area first.';
     else if (isQuoting && quote.deliveryOptions.length === 0) placeholder = 'Loading delivery methods…';
     else if (quote.deliveryOptions.length === 0) placeholder = 'We do not deliver to this area yet.';
@@ -244,7 +271,14 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
 
     replaceContent(summaryDesktop, createSummary());
     replaceContent(summaryMobile, createSummary());
-    summaryMobileTotal.textContent = quote.totalKobo === null ? '' : formatNaira(quote.totalKobo);
+    const hasTotal = quote.totalKobo !== null;
+    summaryMobileCount.textContent = `${itemCount()} ${itemCount() === 1 ? 'item' : 'items'}`;
+    summaryMobileTotal.textContent = hasTotal ? formatNaira(quote.totalKobo) : `${formatNaira(quote.subtotalKobo)} + delivery`;
+    replaceContent(
+      finalTotal,
+      el('div', { className: 'checkout-total__row' }, el('span', {}, hasTotal ? 'Total' : 'Subtotal'), el('strong', { className: 'tabular-nums' }, formatNaira(hasTotal ? quote.totalKobo : quote.subtotalKobo))),
+      el('p', { className: 'text-xs text-secondary' }, hasTotal ? `Includes ${formatNaira(quote.delivery.feeKobo)} delivery.` : `Delivery is not included yet. ${states.length === 0 ? 'It is not available.' : isQuoting ? '' : `${describeMissingFee()} to see the total.`}`, forReview(' Demo order: nothing will be charged or delivered.', ''))
+    );
 
     const hasItemProblem = quote.problems.some((p) => p.variantId !== null);
     submitBtn.disabled = isPlacing || isQuoting || hasItemProblem || quote.paymentMethods.length === 0 || states.length === 0;
@@ -288,23 +322,24 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
   }
 
   const fillAreas = () => {
-    const areas = states.find((s) => s.state === stateSelect.value)?.areas || [];
+    const areas = states.find((s) => s.state === stateBox.value)?.areas || [];
     // A named area must be chosen by the customer, who alone knows whether the address lies in it.
     if (!areas.some((a) => a.id === areaId)) areaId = areas.length === 1 && areas[0].isStatewide ? areas[0].id : '';
     replaceContent(
       areaSelect,
-      el('option', { value: '' }, stateSelect.value ? 'Choose your delivery area' : 'Choose a state first'),
+      el('option', { value: '' }, states.length === 0 ? 'Not available yet' : stateBox.value ? 'Choose your delivery area' : 'Choose a state first'),
       areas.map((a) => el('option', { value: a.id }, a.name))
     );
     areaSelect.value = areaId;
     areaSelect.disabled = areas.length === 0;
   };
   const fillStates = (selected) => {
-    replaceContent(stateSelect, el('option', { value: '' }, 'Choose your state'), states.map((s) => el('option', { value: s.state }, s.state)));
-    stateSelect.value = states.some((s) => s.state === selected) ? selected : '';
+    stateBox.setOptions(states.map((s) => s.state));
+    stateBox.setValue(selected);
+    stateBox.setDisabled(states.length === 0, states.length === 0 ? 'Not available yet' : 'Choose or type your state');
+    noDelivery.hidden = states.length > 0;
     fillAreas();
   };
-  stateSelect.addEventListener('change', () => { methodId = ''; fillAreas(); updateQuote(); });
   areaSelect.addEventListener('change', () => { areaId = areaSelect.value; methodId = ''; updateQuote(); });
 
   const useAddress = (address) => {
@@ -317,7 +352,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
     methodId = '';
     fillStates(address.state);
     showErrors({});
-    if (!stateSelect.value) showErrors({ state: `We do not deliver to ${address.state} yet.` });
+    if (!stateBox.value) showErrors({ state: `We do not deliver to ${address.state} yet.` });
   };
 
   const findErrors = () => {
@@ -327,7 +362,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
     if (!user && !isValidEmail(email.value)) errors.email = 'Enter a valid email address.';
     if (!isNonEmpty(street.value, 5)) errors.street = 'Enter your street address.';
     if (!isNonEmpty(city.value, 2)) errors.city = 'Enter city or town.';
-    if (!stateSelect.value) errors.state = 'Select your state.';
+    if (!stateBox.value) errors.state = 'Select your state.';
     if (!areaId) errors.areaId = 'Choose your delivery area.';
     else if (!methodId) errors.methodId = 'Choose a delivery method.';
     if (!paymentId) errors.paymentMethodId = 'Choose how to pay.';
@@ -341,8 +376,10 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
     if (error.code === 'CONFLICT' || error.code === 'OUT_OF_STOCK') {
       const areasRes = await checkoutService.listDeliveryAreas();
       if (areasRes.ok) {
+        const chosen = stateBox.value;
         states = areasRes.data.states;
-        fillStates(stateSelect.value);
+        fillStates(chosen);
+        if (chosen && !stateBox.value && states.length > 0) errors.state = `We no longer deliver to ${chosen}. Choose another state.`;
       }
       await updateQuote(); // The customer checks the new total and presses the button again.
     }
@@ -374,7 +411,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
         render();
         const res = await checkoutService.placeOrder({
           contact: { fullName: fullName.value, phone: phone.value, ...(user ? {} : { email: email.value }) },
-          shippingAddress: { street: street.value, landmark: landmark.value, city: city.value, state: stateSelect.value },
+          shippingAddress: { street: street.value, landmark: landmark.value, city: city.value, state: stateBox.value },
           areaId,
           methodId,
           paymentMethodId: paymentId,
@@ -394,57 +431,65 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
     el(
       'details',
       { className: 'summary-accordion mobile-only-summary' },
-      el('summary', {}, el('span', {}, 'Order Summary'), summaryMobileTotal),
+      el(
+        'summary',
+        {},
+        el('span', { className: 'summary-accordion__title' }, 'Order Summary', summaryMobileCount),
+        summaryMobileTotal,
+        icon('chevronDown', { size: 18, className: 'summary-accordion__arrow' })
+      ),
       summaryMobile
     ),
-    el(
-      'section',
-      { className: 'checkout-section' },
-      el('div', { className: 'checkout-section__head' }, el('span', { className: 'step-num' }, '1'), el('h2', { className: 'h3' }, 'Contact Details')),
-      user ? null : el('p', { className: 'text-sm text-secondary' }, 'Have an account? ', el('a', { href: SIGN_IN, className: 'text-link' }, 'Sign in'), ', or continue as a guest.'),
-      el('div', { className: 'form-grid-2' }, createField('fullName', 'Full Name', fullName), createField('phone', 'Nigerian Phone Number', phone)),
-      createField('email', 'Email Address', email, { hint: user ? 'Orders use the email address of your account.' : 'We send the link to your order here.' })
-    ),
-    el(
-      'section',
-      { className: 'checkout-section' },
-      el('div', { className: 'checkout-section__head' }, el('span', { className: 'step-num' }, '2'), el('h2', { className: 'h3' }, 'Delivery Address (Nigeria)')),
-      addresses.length > 0
-        ? el(
-            'div',
-            { className: 'stack' },
-            el('div', { className: 'text-xs text-muted' }, 'Fill from a saved address:'),
-            el(
+    // Nobody fills in a form that cannot be sent.
+    firstStates.length === 0 ? createClosedSections() : createSections()
+  );
+
+  function createSection(number, title, ...content) {
+    return el('section', { className: 'checkout-section' }, el('div', { className: 'checkout-section__head' }, el('span', { className: 'step-num' }, number), el('h2', { className: 'h3' }, title)), content);
+  }
+  function createAreaFields() {
+    return el('div', { className: 'form-grid-2' }, createField('state', 'State', stateBox.input, { wrap: stateBox.root }), createField('areaId', 'Delivery Area', areaSelect, { hint: areaNote }));
+  }
+  function createClosedSections() {
+    return createSection('1', 'Delivery Address (Nigeria)', noDelivery, createAreaFields(), el('button', { type: 'button', className: 'btn btn--secondary', onClick: start }, 'Check Again'));
+  }
+  function createSections() {
+    return [
+      createSection(
+        '1', 'Contact Details',
+        user ? null : el('p', { className: 'text-sm text-secondary' }, 'Have an account? ', el('a', { href: SIGN_IN, className: 'text-link' }, 'Sign in'), ', or continue as a guest.'),
+        el('div', { className: 'form-grid-2' }, createField('fullName', 'Full Name', fullName), createField('phone', 'Nigerian Phone Number', phone)),
+        createField('email', 'Email Address', email, { hint: user ? 'Orders use the email address of your account.' : 'We send the link to your order here.' })
+      ),
+      createSection(
+        '2', 'Delivery Address (Nigeria)',
+        noDelivery,
+        addresses.length > 0
+          ? el(
               'div',
-              { className: 'cluster' },
-              addresses.map((address) =>
-                el('button', { type: 'button', className: 'btn btn--soft btn--sm', onClick: () => { useAddress(address); updateQuote(); } }, `${address.label} — ${address.city}`)
+              { className: 'stack' },
+              el('div', { className: 'text-xs text-muted' }, 'Fill from a saved address:'),
+              el(
+                'div',
+                { className: 'cluster' },
+                addresses.map((address) =>
+                  el('button', { type: 'button', className: 'btn btn--soft btn--sm', onClick: () => { useAddress(address); updateQuote(); } }, `${address.label} — ${address.city}`)
+                )
               )
             )
-          )
-        : null,
-      createField('street', 'Street Address', street),
-      el('div', { className: 'form-grid-2' }, createField('landmark', 'Nearest Landmark (optional)', landmark, { required: false }), createField('city', 'City / Town / LGA', city)),
-      el('div', { className: 'form-grid-2' }, createField('state', 'State', stateSelect), createField('areaId', 'Delivery Area', areaSelect)),
-      areaNote,
-      createField('customerNote', 'Delivery Note (optional)', note, { required: false })
-    ),
-    el(
-      'section',
-      { className: 'checkout-section' },
-      el('div', { className: 'checkout-section__head' }, el('span', { className: 'step-num' }, '3'), el('h2', { className: 'h3' }, 'Delivery Method')),
-      createChoice('methodId', methods)
-    ),
-    el(
-      'section',
-      { className: 'checkout-section' },
-      el('div', { className: 'checkout-section__head' }, el('span', { className: 'step-num' }, '4'), el('h2', { className: 'h3' }, 'Payment Method')),
-      createChoice('paymentMethodId', payments)
-    ),
-    alertBox,
-    createReviewAlert(),
-    submitBtn
-  );
+          : null,
+        createAreaFields(),
+        createField('street', 'Street Address', street),
+        el('div', { className: 'form-grid-2' }, createField('city', 'City / Town / LGA', city), createField('landmark', 'Nearest Landmark (optional)', landmark, { required: false })),
+        createField('customerNote', 'Delivery Note (optional)', note, { required: false })
+      ),
+      createSection('3', 'Delivery Method', createChoice('methodId', methods)),
+      createSection('4', 'Payment Method', createChoice('paymentMethodId', payments)),
+      alertBox,
+      finalTotal,
+      submitBtn,
+    ];
+  }
 
   /** Like a field, for a group of radio buttons that has its own label. */
   function createChoice(name, control) {
@@ -455,7 +500,7 @@ function renderCheckout({ quote: firstQuote, user, states: firstStates, addresse
   }
 
   fillStates('');
-  if (addresses.length > 0) useAddress(addresses[0]);
+  if (addresses.length > 0 && states.length > 0) useAddress(addresses[0]);
   replaceContent(root, el('div', { className: 'split-commerce' }, form, summaryDesktop));
   render();
   if (areaId) updateQuote();
