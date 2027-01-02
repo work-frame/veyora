@@ -1,5 +1,5 @@
 import { createApp } from './app.ts';
-import { assertServerSecrets, assertShopEnvironment, isThisComputer, type Env } from './config/env.ts';
+import { acceptsDemoDelivery, assertServerSecrets, assertShopEnvironment, isThisComputer, type Env } from './config/env.ts';
 import { createDatabase } from './db/pool.ts';
 import { assertRestrictedRole } from './db/restricted-role.ts';
 import { Background } from './lib/background.ts';
@@ -40,7 +40,7 @@ export async function startServer(env: Env, testing?: { paymentMethods: readonly
   if (!testing) {
     try {
       assertServerSecrets(env);
-      await assertNoTestData(db);
+      await assertNoTestData(db, { acceptsDemoDelivery: acceptsDemoDelivery(env) });
       if (env.NODE_ENV === 'production' || !isThisComputer(env.DATABASE_URL)) await assertRestrictedRole(db);
     } catch (err) {
       logger.fatal({ err }, 'Could not start server');

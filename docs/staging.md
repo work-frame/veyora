@@ -74,6 +74,14 @@ Settings that do not fit together stop the server, as before. The limits (3 regi
 
 **Never copy accounts from staging to the real shop:** their addresses are not confirmed.
 
+### Delivery names that start with DEMO
+
+The delivery history keeps every name for ever. A server refuses to start when one began with "DEMO ", because that marks invented data. Names like this were entered on staging on 2 January 2027, so the owner approved an exception: with `SHOP_ENVIRONMENT=staging` **and** `REVIEW_MODE=true` the server starts all the same.
+
+- Every other server, so also the real shop, still refuses such a database. **The staging database can never become the real one.**
+- Test orders are refused on staging too.
+- The admin pages no longer accept a new name that starts with "DEMO ". What has one can still be edited and switched off.
+
 ### The local staging server
 
 `npm run staging`, below, was tested against a stand-in on this computer: PostgreSQL 17 with verified TLS and the restricted role, and a small program in place of Supabase Storage. Not tested as of 1 January 2027: Supabase's pooler with this role, its speed from Nigeria, and the hosted storage.
@@ -102,7 +110,7 @@ Each step that changes the hosted project needs the owner's approval. **Reported
 | 4 | Create the administrator, with a password used nowhere else | Step 12 of "Supabase" in `deployment.md` |
 | 4b | Give the administrator sign-in codes. Needed on Render, not for `npm run staging`. | Step 13 of "Supabase" in `deployment.md` |
 | 5 | Load the 12 fictional products | `cd backend && node --env-file="$private/owner.env" src/cli/seed-dev.ts` |
-| 6 | Enter delivery areas and fees | In the admin pages, under "Delivery". Do not use names that start with DEMO. |
+| 6 | Enter delivery areas and fees | In the admin pages, under "Delivery". Names cannot start with DEMO: use "Sample". |
 
 ## If it does not start
 

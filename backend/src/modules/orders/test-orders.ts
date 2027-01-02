@@ -16,12 +16,14 @@ export const isTestOrder = (order: Pick<OrderRow, 'payment_method'>) => order.pa
  * A database that ever held demonstration data must never serve real customers.
  * The delivery history cannot be edited, so renaming or switching off a
  * demonstration fee does not hide it.
+ *
+ * `acceptsDemoDelivery` is for the staging shop under review: see config/env.ts. Test orders are refused there too.
  */
-export async function assertNoTestData(db: Database): Promise<void> {
+export async function assertNoTestData(db: Database, { acceptsDemoDelivery = false } = {}): Promise<void> {
   const { rows } = await sql<{ orders: boolean; delivery: boolean }>`
     SELECT EXISTS (SELECT 1 FROM orders WHERE payment_method = ${TEST_ORDER_METHOD_ID}) AS orders,
       EXISTS (SELECT 1 FROM delivery_changes WHERE entity IN ('area', 'method') AND starts_with(new_value ->> 'name', ${DEMO_PREFIX})) AS delivery`.execute(db);
-  if (rows[0]?.orders || rows[0]?.delivery) {
+  if (rows[0]?.orders || (rows[0]?.delivery && !acceptsDemoDelivery)) {
     throw new Error('This database holds test orders or demonstration delivery fees. Use npm run dev with ALLOW_TEST_ORDERS=true for it, and a clean database for the real shop.');
   }
 }

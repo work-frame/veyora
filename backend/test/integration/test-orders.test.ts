@@ -14,7 +14,7 @@ import { assertNoTestData } from '../../src/modules/orders/test-orders.ts';
 import { silentLogger, testEnv, testImages } from '../helpers.ts';
 import { createCategory, createProduct, unique } from './catalog-fixtures.ts';
 import { ok } from './delivery-fixtures.ts';
-import { Client, createHarness, type Harness } from './harness.ts';
+import { asApiRole, Client, createHarness, type Harness } from './harness.ts';
 
 const settings = {
   NODE_ENV: 'development' as const, ALLOW_TEST_ORDERS: true, PUBLIC_ORIGIN: 'http://localhost:4000',
@@ -188,6 +188,7 @@ test('real servers: only the development server, fully configured, runs with dem
     ['production that anyone could call directly', 'server.ts', { ...production, PROXY_SECRET: '' }, /PROXY_SECRET is required/],
     ['production that was not told which shop it is', 'server.ts', { NODE_ENV: 'production', PUBLIC_ORIGIN: production.PUBLIC_ORIGIN, AUTH_SECRET: production.AUTH_SECRET, PROXY_SECRET: production.PROXY_SECRET }, /SHOP_ENVIRONMENT is required/],
     ['production in review mode', 'server.ts', { ...production, REVIEW_MODE: 'true' }, /REVIEW_MODE must be .{0,2}false/],
+    ['staging in review mode, because of the test orders', 'server.ts', { ...production, SHOP_ENVIRONMENT: 'staging', REVIEW_MODE: 'true' }, /holds test orders or demonstration/],
     ['staging without review mode', 'server.ts', { ...production, SHOP_ENVIRONMENT: 'staging' }, /REVIEW_MODE must be .{0,2}true/],
     ['production with the setting', 'server.ts', { ...production, ALLOW_TEST_ORDERS: 'true' }, /is for development only/],
     ['real server, NODE_ENV forgotten', 'server.ts', {}, /holds test orders or demonstration/],
@@ -209,4 +210,25 @@ test('demonstration fees are recognised after renaming, and are never added to a
   for (const m of methods) await ok(admin.patch(`/admin/delivery/methods/${m.id}`, { name: `Real ${m.sortOrder}`, changesTerms: true, version: m.version }));
   for (const a of areas) await ok(admin.patch(`/admin/delivery/areas/${a.id}`, { name: 'Real area', changesTerms: true, version: a.version }));
   await assert.rejects(assertNoTestData(h.db), /demonstration delivery fees/);
+});
+
+test('with demonstration fees but no test order, only the staging shop under review starts', async () => {
+  // As on Render: NODE_ENV=production and the restricted role.
+  const hosted = { NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://shop.example', AUTH_SECRET: 'x'.repeat(44), PROXY_SECRET: 'y'.repeat(44), DATABASE_URL: asApiRole(h.databaseUrl) };
+  const refused = /holds test orders or demonstration/;
+  const cases: [string, Record<string, string>, RegExp | null][] = [
+    ['staging in review mode', { ...hosted, SHOP_ENVIRONMENT: 'staging', REVIEW_MODE: 'true' }, null],
+    ['production', { ...hosted, SHOP_ENVIRONMENT: 'production', REVIEW_MODE: 'false' }, refused],
+    ['production in review mode', { ...hosted, SHOP_ENVIRONMENT: 'production', REVIEW_MODE: 'true' }, /REVIEW_MODE must be .{0,2}false/],
+    ['staging without review mode', { ...hosted, SHOP_ENVIRONMENT: 'staging', REVIEW_MODE: 'false' }, /REVIEW_MODE must be .{0,2}true/],
+    ['review mode without a shop', { ...hosted, REVIEW_MODE: 'true' }, /SHOP_ENVIRONMENT is required/],
+    ['no shop on this computer', {}, refused],
+    ['review mode alone on this computer', { REVIEW_MODE: 'true' }, refused],
+  ];
+  const results = await Promise.all(cases.map(([, env]) => run('server.ts', env)));
+  for (const [i, [name, , refusal]] of cases.entries()) {
+    const { started, output } = results[i] ?? { started: false, output: '' };
+    assert.equal(started, refusal === null, `${name}\n${output}`);
+    if (refusal) assert.match(output, refusal, name);
+  }
 });

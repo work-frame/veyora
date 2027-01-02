@@ -136,6 +136,14 @@ export function confirmsEmails(env: Pick<Env, 'SHOP_ENVIRONMENT' | 'REVIEW_MODE'
   return !(env.SHOP_ENVIRONMENT === 'staging' && env.REVIEW_MODE === true);
 }
 
+/**
+ * Whether a server may run on a database whose delivery history has names starting with "DEMO ". Only the staging shop
+ * under review, where everything is invented anyway. It never applies to test orders. Needs both settings, as above.
+ */
+export function acceptsDemoDelivery(env: Pick<Env, 'SHOP_ENVIRONMENT' | 'REVIEW_MODE'>): boolean {
+  return env.SHOP_ENVIRONMENT === 'staging' && env.REVIEW_MODE === true;
+}
+
 /** Validates configuration. Errors name the variable but never echo its value. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
