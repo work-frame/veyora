@@ -702,6 +702,9 @@ Built on 2026-12-31: `admin/delivery.html`.
 
 One new page, "Delivery", in the existing style, listing each state with its areas and a fee for each method.
 
+- A state that is on is called "Not ready", not "On", while nothing can be ordered there. It lists what is missing and has a button for the next step: method, then area, then fee.
+- Until a method exists, "Add Method" is the main button of the page.
+- Adding an area starts with "Named area" or "Whole state". The second says at once that a fee there needs the courier's confirmation.
 - Amounts are typed in naira and converted to kobo as whole numbers. The amount is repeated before saving.
 - An empty fee reads "not offered". Entering 0 asks "Offer free delivery here?"
 - Saving shows what changes, and says "Existing orders keep their fee."

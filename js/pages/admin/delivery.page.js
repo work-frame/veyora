@@ -6,6 +6,7 @@
 
 import { initAdminShell } from '../../components/admin-shell.js';
 import { createCheckbox, createField, createLoader, openFormModal, selectInput, textArea, textInput } from '../../components/admin-form.js';
+import { checkReadiness } from '../../components/delivery-readiness.js';
 import { openDrawer } from '../../components/drawer.js';
 import { createPagination } from '../../components/pagination.js';
 import { createEmptyState } from '../../components/states.js';
@@ -47,6 +48,8 @@ const countOffered = (matches) =>
 const describeLoss = (count) => (count === 0 ? 'Customers cannot choose it now, so they lose nothing.' : `Customers lose ${count} delivery ${count === 1 ? 'choice' : 'choices'}.`);
 const statusBadge = (isActive) => el('span', { className: `badge ${isActive ? 'badge--success' : 'badge--neutral'}` }, isActive ? 'On' : 'Off');
 const smallButton = (label, onClick, attrs = {}) => el('button', { type: 'button', className: 'btn btn--soft btn--sm', onClick, ...attrs }, label);
+/** For forms that show and hide fields: they grow downwards, and what was clicked stays where it is. */
+const openPinnedForm = (options) => openFormModal(options).dialog.classList.add('modal--pinned');
 
 /** Switching on or off, with what it means for customers. */
 function confirmSwitch({ name, isActive, loss, extra = '', send }) {
@@ -152,22 +155,30 @@ const editMethod = (method) =>
     ],
   });
 
-function addArea() {
-  const state = createField('State *', selectInput([['', 'Choose a state'], ...config.states.map((s) => [s.state, s.state])]));
+function addArea(stateName = '') {
+  const state = createField('State *', selectInput([['', 'Choose a state'], ...config.states.map((s) => [s.state, s.state])], stateName));
   const name = createField('Name *', textInput({ maxlength: 80, placeholder: 'e.g. Ikeja and Maryland' }));
   const covers = createField('Places it covers *', textArea('', { maxlength: 300, placeholder: 'Customers use this to find their area' }));
-  const statewide = createCheckbox('The whole state, or everywhere in it that no other area covers');
-  const sync = () => { name.wrap.hidden = statewide.control.checked; covers.wrap.hidden = statewide.control.checked; };
-  statewide.control.addEventListener('change', sync);
-  openFormModal({
+  const createKind = (value, title, text) => {
+    const control = el('input', { type: 'radio', name: 'area-kind', value, checked: value === 'named', onChange: () => sync() });
+    return { control, wrap: el('label', { className: 'radio-card' }, control, el('div', {}, el('strong', { className: 'text-sm' }, title), el('p', { className: 'text-xs text-secondary' }, text))) };
+  };
+  const named = createKind('named', 'Named area', 'Part of a state, such as a city or some districts.');
+  const whole = createKind('whole', 'Whole state', 'Everywhere in the state that no other area covers. Before you can offer a fee here, the courier must confirm that it covers the whole state. You will enter who confirmed it, and when.');
+  const sync = () => { name.wrap.hidden = whole.control.checked; covers.wrap.hidden = whole.control.checked; };
+  openPinnedForm({
     title: 'Add Area',
     fields: { state, name, covers, isStatewide: { setError: () => {} } },
-    body: [state.wrap, statewide.wrap, name.wrap, covers.wrap, el('p', { className: 'text-sm text-secondary' }, 'Customers see it once its state is on and it has a fee.')],
+    body: [
+      el('fieldset', { className: 'area-kinds' }, el('legend', { className: 'field__label' }, 'What does it cover?'), named.wrap, whole.wrap),
+      state.wrap, name.wrap, covers.wrap,
+      el('p', { className: 'text-sm text-secondary' }, 'Customers see it once its state is on and it has a fee.'),
+    ],
     submitLabel: 'Add Area',
     submit: async ({ showAlert }) => {
       if (!state.control.value) return void state.setError('Choose a state.');
       const res = await adminService.createDeliveryArea(
-        statewide.control.checked
+        whole.control.checked
           ? { state: state.control.value, isStatewide: true, isActive: true }
           : { state: state.control.value, name: name.control.value, covers: covers.control.value, isActive: true }
       );
@@ -222,7 +233,7 @@ function editRate(area, method) {
   offered.control.addEventListener('change', sync);
   sync();
 
-  openFormModal({
+  openPinnedForm({
     title: `${method.name}: ${areaName(area)}`,
     fields: { 'rates.0.feeKobo': fee, 'rates.0.minDays': minDays, 'rates.0.maxDays': maxDays, 'rates.0.coverageNote': coverageNote },
     body: [fee.wrap, free.wrap, el('div', { className: 'admin-form-2' }, minDays.wrap, maxDays.wrap), offered.wrap, courier.wrap, coverageNote.wrap, repeat],
@@ -291,32 +302,62 @@ function createRateCell(area, method) {
     rate
       ? [el('div', { style: { fontWeight: '600' } }, rate.feeKobo === 0 ? 'Free' : formatNaira(rate.feeKobo)), el('div', { className: 'text-xs text-secondary' }, `${rate.minDays} to ${rate.maxDays} days`), rate.isActive ? null : el('div', {}, statusBadge(false))]
       : el('div', { className: 'text-sm text-muted' }, 'Not offered'),
-    el('button', { type: 'button', className: 'text-link text-xs', 'aria-label': `${rate ? 'Change' : 'Set'} fee: ${method.name}, ${areaName(area)}`, onClick: () => editRate(area, method) }, rate ? 'Change' : 'Set fee')
+    smallButton(rate ? 'Change' : 'Set Fee', () => editRate(area, method), { 'aria-label': `${rate ? 'Change' : 'Set'} fee: ${method.name}, ${areaName(area)}` })
+  );
+}
+
+const STATUS = { on: ['On', 'badge--success'], off: ['Off', 'badge--neutral'], 'not-ready': ['Not ready', 'badge--warning'] };
+/** The one thing to do next, in words and as a button. */
+function describeNext(state, { action, area, method }) {
+  switch (action) {
+    case 'add-method': return ['add a delivery method', 'Add Method', addMethod];
+    case 'switch-method': return [`switch on ${method.name}`, 'Switch On', () => switchMethod(method)];
+    case 'add-area': return [`add an area in ${state.state}`, 'Add Area', () => addArea(state.state)];
+    case 'switch-area': return [`switch on ${areaName(area)}`, 'Switch On', () => switchArea(area)];
+    default: return [`${rateOf(area, method) ? 'offer' : 'set'} the ${method.name} fee for ${areaName(area)}`, 'Set Fee', () => editRate(area, method)];
+  }
+}
+function createNextStep(state, { status, missing, next }) {
+  if (!next) return status === 'off' ? el('p', { className: 'text-sm text-secondary' }, 'Everything is set up. Switch it on when customers may order.') : null;
+  const [text, label, onClick] = describeNext(state, next);
+  return el(
+    'div',
+    { className: `alert ${status === 'not-ready' ? 'alert--warning' : ''} text-sm delivery-next` },
+    el(
+      'div',
+      {},
+      status === 'not-ready' ? el('p', {}, `${state.state} is switched on, but nothing can be ordered there.`) : null,
+      el('p', {}, `Missing: ${missing.join(', ')}.`),
+      el('p', {}, el('strong', {}, `Next: ${text}`))
+    ),
+    smallButton(label, onClick, { 'aria-label': `${label} for ${state.state}: ${text}` })
   );
 }
 
 function createStatePanel(state) {
   const areas = config.areas.filter((a) => a.state === state.state);
-  const warning = config.warnings.find((w) => w.state === state.state);
+  const readiness = checkReadiness(config, state);
+  const nextStep = createNextStep(state, readiness);
+  const [statusText, statusClass] = STATUS[readiness.status];
   return el(
     'section',
     { className: 'admin-panel', 'aria-label': state.state },
     el(
       'div',
       { className: 'admin-panel__header' },
-      el('div', { className: 'cluster' }, el('h2', { className: 'h4' }, state.state), statusBadge(state.isActive)),
+      el('div', { className: 'cluster' }, el('h2', { className: 'h4' }, state.state), el('span', { className: `badge ${statusClass}` }, statusText)),
       smallButton(state.isActive ? 'Switch Off' : 'Switch On', () => switchState(state), { 'aria-label': `Switch ${state.isActive ? 'off' : 'on'} ${state.state}` })
     ),
-    warning ? el('div', { className: 'admin-panel__body' }, el('div', { className: 'alert alert--warning text-sm' }, warning.message)) : null,
+    nextStep ? el('div', { className: 'admin-panel__body' }, nextStep) : null,
     areas.length === 0
-      ? el('div', { className: 'admin-panel__body' }, el('p', { className: 'text-sm text-secondary' }, 'No areas yet.'))
+      ? null // The step above says so.
       : el(
           'div',
           { className: 'table-scroll' },
           el(
             'table',
             { className: 'data-table' },
-            el('thead', {}, el('tr', {}, el('th', {}, 'Area'), config.methods.map((m) => el('th', {}, m.name, m.isActive ? null : ' (off)')))),
+            el('thead', {}, el('tr', {}, el('th', {}, 'Area'), config.methods.length === 0 ? el('th', {}, 'Fee') : config.methods.map((m) => el('th', {}, m.name, m.isActive ? null : ' (off)')))),
             el(
               'tbody',
               {},
@@ -331,12 +372,12 @@ function createStatePanel(state) {
                     area.covers ? el('div', { className: 'text-xs text-secondary' }, area.covers) : null,
                     el(
                       'div',
-                      { className: 'cluster' },
-                      el('button', { type: 'button', className: 'text-link text-xs', 'aria-label': `Edit ${areaName(area)}`, onClick: () => editArea(area) }, 'Edit'),
-                      el('button', { type: 'button', className: 'text-link text-xs', 'aria-label': `Switch ${area.isActive ? 'off' : 'on'} ${areaName(area)}`, onClick: () => switchArea(area) }, area.isActive ? 'Switch off' : 'Switch on')
+                      { className: 'cluster delivery-actions' },
+                      smallButton('Edit', () => editArea(area), { 'aria-label': `Edit ${areaName(area)}` }),
+                      smallButton(area.isActive ? 'Switch Off' : 'Switch On', () => switchArea(area), { 'aria-label': `Switch ${area.isActive ? 'off' : 'on'} ${areaName(area)}` })
                     )
                   ),
-                  config.methods.map((method) => createRateCell(area, method))
+                  config.methods.length === 0 ? el('td', { className: 'text-sm text-muted' }, 'Needs a delivery method') : config.methods.map((method) => createRateCell(area, method))
                 )
               )
             )
@@ -345,7 +386,17 @@ function createStatePanel(state) {
   );
 }
 
+const addMethodButton = el('button', { type: 'button', className: 'btn btn--primary btn--sm delivery-first', hidden: true, onClick: addMethod }, icon('plus', { size: 15 }), 'Add Method');
+const addAreaButton = el('button', { type: 'button', className: 'btn btn--sm', hidden: true, onClick: () => addArea() }, icon('plus', { size: 15 }), 'Add Area');
+
 function render() {
+  // Without a method no area can have a fee, so that is what to add first.
+  const needsMethod = config.methods.length === 0;
+  addMethodButton.hidden = !needsMethod;
+  addAreaButton.hidden = false;
+  addAreaButton.classList.toggle('btn--secondary', needsMethod);
+  addAreaButton.classList.toggle('delivery-later', needsMethod);
+  addAreaButton.classList.toggle('btn--primary', !needsMethod);
   const shown = config.states.filter((s) => s.isActive || config.areas.some((a) => a.state === s.state));
   replaceContent(
     root,
@@ -356,7 +407,7 @@ function render() {
       config.areas.concat(config.methods).some((item) => item.name?.startsWith('DEMO '))
         ? el('div', { className: 'alert alert--danger', role: 'status' }, 'Everything named DEMO is an invented demonstration value. A database that holds them can never be used for the real shop.')
         : null,
-      el('p', { className: 'text-sm text-secondary' }, `Customers can choose what is on in every place: the state, the area, the method and the fee. ${KEEP}`),
+      el('p', { className: 'text-sm text-secondary' }, 'Customers can order only where the state, area, method and fee are all on.'),
       el(
         'section',
         { className: 'admin-panel', 'aria-label': 'Delivery methods' },
@@ -380,7 +431,7 @@ function render() {
           )
         )
       ),
-      shown.length === 0 ? createEmptyState({ iconName: 'truck', title: 'Nothing can be delivered yet', message: 'Add a method and an area, enter a fee, then switch the state on.' }) : shown.map(createStatePanel)
+      shown.length === 0 ? createEmptyState({ iconName: 'truck', title: 'Nothing can be delivered yet', message: 'Add a method and an area, enter a fee, then switch the state on.', actionLabel: needsMethod ? 'Add Method' : 'Add Area', onAction: () => (needsMethod ? addMethod() : addArea()) }) : shown.map(createStatePanel)
     )
   );
 }
@@ -392,7 +443,8 @@ initAdminShell({
     'div',
     { className: 'cluster' },
     el('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: openHistory }, 'History'),
-    el('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => config && addArea() }, icon('plus', { size: 15 }), 'Add Area')
+    addAreaButton,
+    addMethodButton
   ),
 });
 load();

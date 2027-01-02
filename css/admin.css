@@ -528,3 +528,57 @@ body.admin-body { background: radial-gradient(circle at 90% 0%, rgba(199, 216, 2
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+
+/* Delivery */
+.delivery-next {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.delivery-actions {
+  margin-top: var(--space-2);
+}
+
+.area-kinds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.area-kinds legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+/* The top edge stays in place while fields appear and disappear. */
+dialog.modal--pinned {
+  margin-top: clamp(1rem, 8vh, 5rem);
+  max-height: calc(100dvh - 2 * clamp(1rem, 8vh, 5rem));
+}
+
+/* A phone has room for one of the two buttons: the one to use first. */
+@media (max-width: 639px) {
+  .delivery-later {
+    display: none;
+  }
+}
+
+/* The menu button keeps its size on a phone. The menu has the link to the store as well. */
+.admin-topbar__menu-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .admin-topbar__actions > a:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .delivery-first svg {
+    display: none;
+  }
+}
