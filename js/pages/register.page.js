@@ -4,6 +4,7 @@
 
 import { initHeader } from '../components/header.js';
 import { initFooter } from '../components/footer.js';
+import { initPasswordToggle } from '../components/password-toggle.js';
 import { showToast } from '../components/toast.js';
 import { authService } from '../services/auth.service.js';
 import { replaceContent } from '../core/dom.js';
@@ -11,13 +12,8 @@ import { replaceContent } from '../core/dom.js';
 async function boot() {
   await Promise.all([initHeader({ activePage: 'register' }), initFooter()]);
 
-  const pwInput = document.getElementById('reg-password');
-  const toggleBtn = document.getElementById('reg-toggle-pw');
-  toggleBtn?.addEventListener('click', () => {
-    const isHidden = pwInput.type === 'password';
-    pwInput.type = isHidden ? 'text' : 'password';
-    toggleBtn.textContent = isHidden ? 'Hide' : 'Show';
-  });
+  initPasswordToggle('reg-password', 'reg-toggle-pw');
+  initPasswordToggle('reg-confirm', 'reg-toggle-confirm');
 
   const form = document.getElementById('register-form');
   const alertEl = document.getElementById('register-alert');
