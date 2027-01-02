@@ -1,20 +1,60 @@
 # Staging
 
-The shop on this computer, with the hosted staging database and image storage. For demonstrations and tests with **invented data only**. It is not public and not production.
+For demonstrations and tests with **invented data only**. It is not production. Three things are called staging:
 
-## State on 1 January 2027
-
-| Part | State |
+| | What it is |
 | --- | --- |
-| Supabase project `veyora-staging` | PostgreSQL 17.12, migrations 0001 to 0013, Row Level Security on all 26 tables, Data API off (confirmed by the owner) |
-| Role `veyora_api` | Has a password, saved only in `api.env`. **Cannot sign in yet** (NOLOGIN): needs the owner's approval. |
-| Migrations 0014 and 0015 | **Not applied.** The current code needs both. |
-| Render and Vercel | Nothing exists. The files are ready: `deployment.md`. |
-| Images | Buckets not created yet |
-| Data | None: no administrator, products or delivery fees |
-| Emails | To the mail catcher on this computer. No provider chosen. |
+| The staging database and storage | The hosted Supabase project `veyora-staging` |
+| The hosted staging API | On Render, intended to use that project (not verified) |
+| The local staging server | `npm run staging`: the shop on this computer, not public, **using the hosted staging database**. If the hosted API is connected to the same project, which is not verified, changes made through either one appear in both. |
 
-The command below was tested against a stand-in on this computer: PostgreSQL 17 with verified TLS and the restricted role, and a small program in place of Supabase Storage. Not tested yet: Supabase's pooler with this role, its speed from Nigeria, and the hosted storage.
+## State
+
+The dated facts below describe the time of their check or report, and say nothing about now. Check again before relying on them. What is listed as unverified was not established at any time. "Reported" means by the owner; where the date of the check itself is not known, only the date of the report is given.
+
+### Reported by the owner
+
+| Part | State at the last check | Date |
+| --- | --- | --- |
+| Role `veyora_api` | LOGIN enabled: it can sign in | Reported 2 January 2027, check not dated |
+| Migrations | 0001 to 0015 applied | Reported 2 January 2027, check not dated |
+| Administrator | One account, with sign-in codes (MFA) set up and verified | Reported 2 January 2027, check not dated |
+| Sample products and orders | None loaded | Reported 2 January 2027, check not dated |
+| Render, live commit | `d98c2ae`, reported as healthy. **Which endpoint was checked is not recorded.** The staging Blueprint sets Render's own check to `/health/live`, which does not ask the database, so this does not show that the database was reachable (`/health/ready`). | Reported 2 January 2027, check not dated |
+| Render, Blueprint Auto Sync and service Auto-Deploy | Both off | Reported 2 January 2027 |
+| Supabase, Data API | Off | Recorded 1 January 2027 |
+
+### Other reported or recorded facts, not independently verified
+
+| Part | State | Date |
+| --- | --- | --- |
+| Vercel | `SHOP_ENVIRONMENT=staging` and `REVIEW_MODE=true`, for "Production" only. This does not tell which branch is the Production Branch. | Reported 2 January 2027 |
+| Supabase, database | PostgreSQL 17.12. Row Level Security on all 26 tables, counted when only migrations 0001 to 0013 were applied. | Recorded 1 January 2027 |
+
+### Unverified
+
+- Which Supabase project the API on Render is connected to, and whether it reaches the database
+- From which commit and branch the live storefront on Vercel was built
+- Whether the image buckets exist, and their permissions
+- Delivery areas and fees
+- Vercel's Production Branch, and whether the branch `staging` exists on GitHub
+- Which mail service Render uses
+- `SHOP_ENVIRONMENT` and `REVIEW_MODE` on Render, see below
+
+### Settings that Render needs
+
+Every version after `4a5f0d8` needs them, or the server does not start. The reported live version is older.
+
+| Setting | Value | Where it is set |
+| --- | --- | --- |
+| `SHOP_ENVIRONMENT` | `staging` | Fixed in `deploy/render.staging.yaml` |
+| `REVIEW_MODE` | `true` | Fixed in `deploy/render.staging.yaml` |
+
+Do not add them by hand. They are expected to arrive with a sync of the Blueprint. **A sync may change other settings or deploy,** so it is reviewed and approved first: `deployment.md`.
+
+### The local staging server
+
+`npm run staging`, below, was tested against a stand-in on this computer: PostgreSQL 17 with verified TLS and the restricted role, and a small program in place of Supabase Storage. Not tested as of 1 January 2027: Supabase's pooler with this role, its speed from Nigeria, and the hosted storage.
 
 ## Start
 
@@ -24,17 +64,18 @@ npm run db:up       # for the mail catcher
 npm run staging     # http://localhost:4000, emails at http://127.0.0.1:8026
 ```
 
-It reads `~/veyora-private/staging/api.env` and changes, in memory only, what differs on this computer: the address, the path of the certificate, and the mail server. **Emails can only go to the mail catcher.** It refuses the owner's role, a connection without `verify-full`, and the keys of another project. Like the real server, it refuses a database that ever held test orders or anything named DEMO.
+It reads `~/veyora-private/staging/api.env` and changes, in memory only, what differs on this computer: the address, the path of the certificate, and the mail server. **Emails can only go to the mail catcher.** It refuses the owner's role, a connection without `verify-full`, and the keys of another project. It also refuses to start unless `api.env` has `SHOP_ENVIRONMENT=staging` and `REVIEW_MODE=true`, because it sends the order emails that wait in the staging database. Like the real server, it refuses a database that ever held test orders or anything named DEMO.
 
 ## Once, in this order
 
-Each step changes the hosted project and needs the owner's approval. `private` and `owner` are set as in `deployment.md`.
+Each step that changes the hosted project needs the owner's approval. **Reported as done: steps 0, 1, 4 and 4b.** Do not repeat them. `private` and `owner` are set as in `deployment.md`.
 
 | # | Step | How |
 | --- | --- | --- |
 | 0 | Apply migrations 0014 and 0015 | After a backup: step 8 of "Supabase" in `deployment.md` |
 | 1 | Let the server sign in | `ALTER ROLE veyora_api LOGIN;` as the owner |
-| 2 | Write the same new `AUTH_SECRET` (`openssl rand -base64 32`) into `owner.env` and `api.env`, and copy the two lines `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `owner.env` to `api.env` | In an editor |
+| 2 | Copy the two lines `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `owner.env` to `api.env`. This can be done at any time. `AUTH_SECRET` must be the same in both files. Make a new one (`openssl rand -base64 32`) **only while no administrator exists.** One is reported to exist, so keep the existing value: with a new one, the administrator's password and sign-in codes must be set up again. | In an editor |
+| 2b | In `api.env`, set `SHOP_ENVIRONMENT=staging` and `REVIEW_MODE=true`. The example file has the values of the real shop. | In an editor |
 | 3 | Create the image buckets | `node --env-file="$private/owner.env" backend/dist/cli/prepare-storage.js` |
 | 4 | Create the administrator, with a password used nowhere else | Step 12 of "Supabase" in `deployment.md` |
 | 4b | Give the administrator sign-in codes. Needed on Render, not for `npm run staging`. | Step 13 of "Supabase" in `deployment.md` |
@@ -46,6 +87,7 @@ Each step changes the hosted project and needs the owner's approval. `private` a
 | Message | Meaning |
 | --- | --- |
 | `SUPABASE_SECRET_KEY` or `AUTH_SECRET is not filled in` | Step 2 |
+| `SHOP_ENVIRONMENT must be "staging"` or `REVIEW_MODE must be "true"` | Step 2b |
 | `not permitted to log in`, or `password authentication failed` | Step 1, or a wrong password in `api.env` |
 | `timeout exceeded when trying to connect` | No connection within 3 seconds: the network, or a paused project. Free projects pause when unused. |
 

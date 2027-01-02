@@ -31,8 +31,23 @@ Every response has an `X-Request-Id` that matches the server log. Lists return `
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /health/live` | Process is running |
+| `GET /health/live` | Process is running, and which shop it is. Does not ask the database. |
 | `GET /health/ready` | Database is reachable (503 otherwise) |
+
+From revision 4 (`c64c616`) on, `GET /health/live` answers, here with the settings of staging:
+
+```json
+{ "ok": true, "data": { "status": "ok", "environment": "staging", "reviewMode": true }, "error": null }
+```
+
+| Field | Value |
+| --- | --- |
+| `environment` | `"staging"` or `"production"`, from `SHOP_ENVIRONMENT`. `null` on a development server where it is not set. |
+| `reviewMode` | From `REVIEW_MODE`. `true`: order emails say that the order is fictional. `false`: they are those of a real shop, also where it is not set. |
+
+Neither is secret: both are public, and `deploy/check-hosted.mjs` reads them. `GET /health/ready` does not have them; its `data` is `{ "status": "ok" }`.
+
+Older versions have only `status` in `/health/live` too. That includes `d98c2ae`, reported on 2 January 2027 as the version live on Render.
 
 Under `/api/v1`:
 

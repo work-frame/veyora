@@ -1,8 +1,8 @@
 # Deployment
 
-**Nothing is deployed.** The hosting was decided on 1 January 2027: Vercel for the storefront, Render for the API, Supabase for the database and images, GitHub for the code, and at first the addresses that Vercel and Render give. This replaces the earlier plan with one server and a Cloudflare tunnel. Its files in `deploy/` (`Dockerfile`, `compose*.yaml`, `Caddyfile*`, `release.sh`, `switch.sh`, `tunnel.env.example`) still work and are not used.
+**Staging is hosted, as reported by the owner on 2 January 2027: the storefront on Vercel, the API on Render. The real shop is not hosted.** The hosting was decided on 1 January 2027: Vercel for the storefront, Render for the API, Supabase for the database and images, GitHub for the code, and at first the addresses that Vercel and Render give. This replaces the earlier plan with one server and a Cloudflare tunnel. Its files in `deploy/` (`Dockerfile`, `compose*.yaml`, `Caddyfile*`, `release.sh`, `switch.sh`, `tunnel.env.example`) still work and are not used.
 
-Local setup: `backend/README.md`. The shop here with the staging database: `staging.md`.
+Local setup: `backend/README.md`. The state of staging, and the shop here with the staging database: `staging.md`.
 
 ## How it fits together
 
@@ -21,20 +21,49 @@ Browser ◄─ product pictures ── Supabase Storage (public)
 
 ## Staging and the real shop
 
-Two of everything, which share nothing:
+Two of everything, which share nothing. **This is the intended configuration, not a verified live one:** that staging really uses this Supabase project, this kind of mail service and secrets of its own has not been checked on the hosts.
 
-| | Staging | Real shop |
+| | Staging (intended) | Real shop (planned) |
 | --- | --- | --- |
 | Supabase project | `veyora-staging` | `veyora-production` (does not exist) |
 | Render | Blueprint `deploy/render.staging.yaml`, free plan | Blueprint `deploy/render.production.yaml`, **paid plan** |
-| Vercel project, and its "Production Branch" | Branch `staging` | Branch `production` |
+| Vercel project, and the "Production Branch" planned for it (**not verified on Vercel**) | Branch `staging` | Branch `production` |
 | Email | A service that only catches mail, on port 2525 | A real email service |
 | Data | Invented only | Real |
 | `AUTH_SECRET`, `PROXY_SECRET`, all passwords and keys | Its own | Its own |
 
 Vercel's free plan is [for non-commercial use only](https://vercel.com/docs/limits/fair-use-guidelines), so the real shop needs a paid one. Render's free plan [sleeps after 15 minutes and blocks the mail ports 25, 465 and 587](https://render.com/docs/free): orders would not expire and emails would not leave.
 
-Vercel builds only a project's production branch (`ignoreCommand`), so there are no preview addresses. Pushing to `main` publishes nothing.
+### What is confirmed about deploying
+
+| Basis | What |
+| --- | --- |
+| **Confirmed** in the repository's files | `vercel.json` allows automatic Git deployments only for the branches `staging` and `production`, and its `ignoreCommand` skips builds outside Vercel's "Production" environment: see below. Both Blueprints name the branch `main` and have `autoDeployTrigger: "off"`. |
+| **Reported by the owner** on 2 January 2027 | The storefront is hosted on Vercel and the API on Render. On Render, Auto Sync and Auto-Deploy are off. On Vercel, `SHOP_ENVIRONMENT` and `REVIEW_MODE` are set for "Production" only. |
+| **Not verified** | Which branch is the Vercel project's Production Branch, whether the branch `staging` exists on GitHub, and that a push to it publishes. **Also from which commit and branch the live storefront was built: this must be established before the first push that publishes a storefront.** The scope "Production" of a setting does not tell which branch that is. |
+| **Expected,** not tried here | How Render and Vercel react to a push or a sync, as described below |
+
+**`vercel.json` has two separate filters:**
+
+| Setting | Looks at | Effect |
+| --- | --- | --- |
+| `deploymentEnabled` | The branch | Automatic Git deployments are on for `staging` and `production`, and off for every other branch |
+| `ignoreCommand`: `[ "$VERCEL_ENV" != production ]` | `VERCEL_ENV`, the environment on Vercel. **Not a branch name.** | `production`: the build continues. `preview`, `development` or empty: it is skipped. |
+
+- So a push to `staging` is built only if Vercel treats it as a Production deployment.
+- Neither setting establishes which branch is the Production Branch. Only the project on Vercel shows that.
+- Deployments started by hand or with Vercel's command line are not necessarily stopped by the branch filter.
+
+**Render has two separate switches. Both must stay off:**
+
+| Switch | Belongs to | Expected when it is on |
+| --- | --- | --- |
+| Auto Sync | The Blueprint | A push to the Blueprint's branch that changes its file applies the file: settings, plan, commands. That may also deploy. |
+| Auto-Deploy | The service | A push to the service's branch deploys the new code |
+
+So a push to `main` is expected to leave Render alone **only while both are off,** and Vercel is expected to ignore `main`. `autoDeployTrigger: "off"` is about the second switch only. Look at both on Render before every push.
+
+**A manual sync of the Blueprint is not harmless.** It may change any setting of the service that the file names, and may deploy. Review every change that Render lists, and apply it only after the owner's approval.
 
 ## Settings
 
@@ -46,9 +75,24 @@ Vercel builds only a project's production branch (`ignoreCommand`), so there are
 | `PROXY_SECRET` | Render **and** Vercel, the same value | Yes |
 | `PUBLIC_ORIGIN`, `SUPABASE_URL`, `MAIL_FROM`, `ORDER_ALERT_EMAILS`, `CONTACT_EMAIL` | Render | No |
 | `NODE_ENV`, `NODE_VERSION`, `HOST`, `DATABASE_POOL_MAX` | Render, from the Blueprint | No |
+| `SHOP_ENVIRONMENT`, `REVIEW_MODE` | Render, from the Blueprint, **and** Vercel, "Production" only. The same values. | No |
 | `VEYORA_API_HOST` | Vercel, "Production" only | No |
 | `VEYORA_ALLOW_SEARCH` | Vercel, only once the real shop opens | No |
 | The owner's database address | **Only on the owner's computer** | Yes |
+
+**Which shop it is.** Three things must fit together:
+
+| | Staging | Real shop |
+| --- | --- | --- |
+| `SHOP_ENVIRONMENT` | `staging` | `production` |
+| `REVIEW_MODE` | `true` | `false` |
+| `reviewNotice` in `js/config.js` | A text | `null` |
+
+- **The website** is not built with any other combination. The build needs both settings everywhere, and checks `reviewNotice` too.
+- **The server** needs both settings with `NODE_ENV=production`, or with a database on another computer. Without them, or if they do not fit, it does not start. In local development with a database on the same computer it starts without them, but still refuses a `SHOP_ENVIRONMENT` that `REVIEW_MODE` does not fit. It does not check `reviewNotice`; the hosted check compares that with the API.
+- `reviewNotice` is part of the code, so **one commit cannot be built for both shops.**
+- **On Vercel, "Production" is only the name of a scope.** The staging project uses it too. It does not make staging the real shop, and does not tell which branch is the Production Branch.
+- **On Render, both are fixed values in the Blueprint.** Do not add them by hand. While Auto Sync is off, they are expected to arrive only with a manual sync, which must be reviewed and approved first: see above.
 
 **`AUTH_SECRET` can neither be lost nor changed without consequences.** Every password hash, session and sign-in code depends on it. With a new value, everyone is signed out, customers must reset their password by email, and the administrator's password and codes must be set up again. Keep it in a password manager, apart from the database backups. A restored database needs the same value.
 
@@ -77,7 +121,7 @@ private="$HOME/veyora-private/$project"
 (umask 077 && mkdir -p "$private" && cp deploy/api.env.example "$private/owner.env" && cp deploy/api.env.example "$private/api.env")
 ```
 
-   Fill in the files. If a value is not known yet, such as the domain or the email service, wait for it. Do not invent one.
+   Fill in the files. The example has the values of the real shop: for staging, write `SHOP_ENVIRONMENT=staging` and `REVIEW_MODE=true` in `api.env`. If a value is not known yet, such as the domain or the email service, wait for it. Do not invent one.
 
    | File in the private folder | Content |
    | --- | --- |
@@ -131,11 +175,11 @@ Do it for staging first. Each step needs the owner's approval. Before: all steps
 | # | Where | Do |
 | --- | --- | --- |
 | 1 | This computer | `openssl rand -base64 32`, twice: `AUTH_SECRET` (the one already in `owner.env`) and `PROXY_SECRET` |
-| 2 | Vercel | Add New > Project > this repository. Set the production branch to `staging` (later `production`) and the two settings. Note the address it gives. Until the branch exists, nothing is built. |
-| 3 | Render | New > Blueprint > this repository, with the **Blueprint Path** `deploy/render.staging.yaml`. Fill in the values. `PUBLIC_ORIGIN` is the address from step 2, without a slash at the end. |
+| 2 | Vercel | Add New > Project > this repository. Planned: set the Production Branch to `staging` (later `production`). For "Production" only set `PROXY_SECRET`, `SHOP_ENVIRONMENT` and `REVIEW_MODE`. Note the address it gives. Expected: until the branch exists, nothing is built. |
+| 3 | Render | New > Blueprint > this repository, with the **Blueprint Path** `deploy/render.staging.yaml`. Fill in the values. `PUBLIC_ORIGIN` is the address from step 2, without a slash at the end. Then turn the Blueprint's Auto Sync off, and check that the service's Auto-Deploy is off. |
 | 4 | Render | Environment > Secret Files: add `database-ca.crt`, Supabase's certificate. Then deploy. The first deploy fails without it. |
 | 5 | Vercel | Set `VEYORA_API_HOST` to the host name that Render gave, without `https://` |
-| 6 | This computer | `git push origin <commit>:staging`. Vercel builds and publishes. |
+| 6 | - | Publish the storefront. **Pending verification:** see "Publishing the storefront". |
 | 7 | This computer | "After a release", below |
 
 If Render or Vercel gives another name than expected, only the settings change, no file.
@@ -144,20 +188,37 @@ If Render or Vercel gives another name than expected, only the settings change, 
 
 | # | Do | Remarks |
 | --- | --- | --- |
-| 1 | All tests, and `git push origin main` | Publishes nothing |
-| 2 | `owner deploy/backup.sh "$private/backups"`, and the pictures, see "Backup" | Before every migration |
-| 3 | Migrate, if there is something new: step 8 of "Supabase" | Only approved migrations. Never from Render: it would need the owner's password. |
-| 4 | Render > Manual Deploy > Deploy a specific commit | Starts the new version beside the old one and switches once `/health/live` answers |
-| 5 | `git push origin <commit>:production` | The storefront goes last, because it may need the new API |
-| 6 | "After a release" | |
+| 1 | Render: check that Auto Sync and Auto-Deploy are both off | Otherwise step 2 may change or deploy the API |
+| 2 | All tests, and `git push origin main` | Expected to publish nothing while both are off. Needs the owner's approval. |
+| 3 | `owner deploy/backup.sh "$private/backups"`, and the pictures, see "Backup" | Before every migration |
+| 4 | Migrate, if there is something new: step 8 of "Supabase" | Only approved migrations. Never from Render: it would need the owner's password. |
+| 5 | Only if the Blueprint's file changed: review the sync that Render proposes, and apply it only after the owner's approval | Stop if anything unexpected is listed. **A sync may change the service's settings or deploy,** so steps 3 and 4 come first. Without `SHOP_ENVIRONMENT` and `REVIEW_MODE`, the new server does not start. |
+| 6 | Render > Manual Deploy > Deploy a specific commit, unless the sync already deployed that commit | Expected: starts the new version beside the old one and switches once `/health/live` answers |
+| 7 | `https://<name>.onrender.com/health/live` must name the right shop: `environment` and `reviewMode`, see `api-contract.md` | If not, stop here |
+| 8 | Publish the storefront. **Pending verification:** see below. | It goes last, because it may need the new API |
+| 9 | "After a release" | |
 
 **A migration must leave the running version working,** because both versions run for about a minute. If one cannot (as 0006 and 0011), suspend the service on Render first and say so beforehand.
+
+### Publishing the storefront
+
+**Not a verified procedure yet, so no command is given.** The plan is that a push to the branch `staging`, or `production` for the real shop, publishes. Confirm first, and then write the exact command here:
+
+1. On Vercel: which branch is the project's Production Branch.
+2. On GitHub: whether that branch exists, and at which commit.
+3. From which commit and branch the live storefront was built. **Not verified yet,** and needed before the first push: otherwise nobody knows what it replaces.
+4. That a push to the branch starts a build of the right project, and nothing else.
 
 ### After a release
 
 ```sh
-node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com
+# Staging
+node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com staging
+# The real shop
+node deploy/check-hosted.mjs https://<name>.vercel.app https://<name>.onrender.com production
 ```
+
+The last word is required: the shop you mean to check. The check also fails if the website, the API and the review notice do not belong to that shop, or if either side runs a version that does not say which shop it is. So run it after both are deployed.
 
 It changes nothing and must report no failure. Then by hand:
 
@@ -211,6 +272,7 @@ All that are missing are applied in order, in one transaction.
 
 ## Before the real shop opens
 
+- Set `reviewNotice` to `null` in `js/config.js`. Until then the real shop is not built.
 - `node deploy/check-launch.mjs` must say that the storefront is ready. Then set `VEYORA_ALLOW_SEARCH=true` on Vercel; the build refuses it earlier.
 - Review the accepted risks in `security.md`.
 
