@@ -44,7 +44,7 @@ export const apiAuthService = {
     return res;
   },
 
-  /** Resolves with a message, not a user: the account starts once the email link is opened. */
+  /** Resolves with a message, not a user: the account starts once the email link is opened, or exists already if `accountReady`. */
   async signUp({ fullName, email, phone, password, confirmPassword, acceptTerms }) {
     if (password !== confirmPassword) return mismatch();
     return apiRequest('POST', '/auth/register', { fullName, email, phone, password, acceptTerms });

@@ -42,7 +42,7 @@ Pages must not add VAT; for the wording, see Delivery below.
 ## Phase 2 changes
 
 - New routes: `verify-email.html` and `reset-password.html`, using the existing auth styles.
-- Registration now ends with "check your email" instead of signing in.
+- Registration now ends with "check your email" instead of signing in. In the staging shop under review the API answers `accountReady`, and the page says that registration is complete, with a link to sign in.
 - Admin pages stay hidden until the server confirms an admin. Visitors go to the login page and return afterwards.
 - Failed sign-outs and failed session checks are now shown as errors.
 - `sanitizeRedirect()` accepted addresses such as `/\evil.example`, which leave the site. Fixed.

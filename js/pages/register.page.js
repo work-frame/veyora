@@ -7,7 +7,7 @@ import { initFooter } from '../components/footer.js';
 import { initPasswordToggle } from '../components/password-toggle.js';
 import { showToast } from '../components/toast.js';
 import { authService } from '../services/auth.service.js';
-import { replaceContent } from '../core/dom.js';
+import { el, replaceContent } from '../core/dom.js';
 
 async function boot() {
   await Promise.all([initHeader({ activePage: 'register' }), initFooter()]);
@@ -57,12 +57,13 @@ async function boot() {
     }
 
     alertEl.hidden = true;
-    // The API confirms the email address first; only the mock signs in straight away.
+    // The API confirms the email address first, except in the staging shop under review, where it says that the
+    // account is ready. Only the mock signs in straight away.
     if (res.data.message) {
       const successEl = document.getElementById('register-success');
       form.hidden = true;
       successEl.hidden = false;
-      replaceContent(successEl, res.data.message);
+      replaceContent(successEl, res.data.message, res.data.accountReady ? [' ', el('a', { href: './login.html', className: 'text-link' }, 'Sign in')] : null);
       successEl.focus();
       return;
     }

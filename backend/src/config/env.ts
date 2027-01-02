@@ -54,7 +54,7 @@ const envSchema = z
       .optional(),
     /** Which shop this is: "staging" shows invented data, "production" is the real one. The same value as on Vercel. */
     SHOP_ENVIRONMENT: z.enum(['staging', 'production']).optional(),
-    /** true while the shop is only being shown: order emails then say that the order is fictional. Goes with reviewNotice in js/config.js. */
+    /** true while the shop is only being shown: order emails then say that the order is fictional. Goes with reviewNotice in js/config.js. With "staging", see also confirmsEmails. */
     REVIEW_MODE: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
     SMTP_URL: z.string().regex(/^smtps?:\/\/\S+$/, 'must be an smtp:// or smtps:// URL'),
     MAIL_FROM: z.string().min(3),
@@ -126,6 +126,14 @@ export function assertShopEnvironment(env: Pick<Env, 'NODE_ENV' | 'DATABASE_URL'
   if (mustSay && reviewMode === undefined) throw new Error('REVIEW_MODE is required: "true" for staging, "false" for production.');
   if (shop === 'staging' && reviewMode !== true) throw new Error('SHOP_ENVIRONMENT is "staging", so REVIEW_MODE must be "true": its orders are fictional.');
   if (shop === 'production' && reviewMode !== false) throw new Error('SHOP_ENVIRONMENT is "production", so REVIEW_MODE must be "false": its orders are real.');
+}
+
+/**
+ * Whether a new customer must open an emailed link before the account exists. Always, except in the staging shop
+ * under review. Needs both settings, so that no single mistake, and no combination that does not fit, switches it off.
+ */
+export function confirmsEmails(env: Pick<Env, 'SHOP_ENVIRONMENT' | 'REVIEW_MODE'>): boolean {
+  return !(env.SHOP_ENVIRONMENT === 'staging' && env.REVIEW_MODE === true);
 }
 
 /** Validates configuration. Errors name the variable but never echo its value. */

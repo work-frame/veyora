@@ -1,6 +1,6 @@
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
-import type { Env } from './config/env.ts';
+import { confirmsEmails, type Env } from './config/env.ts';
 import type { Database } from './db/pool.ts';
 import { createErrorHandler, notFoundHandler } from './http/error-handler.ts';
 import { createFrontendRouter } from './http/frontend.ts';
@@ -79,7 +79,7 @@ export function createApp({ env, logger, db, mailer, background, images, payment
     const document = buildOpenApiDocument();
     api.get('/openapi.json', (_req, res) => void res.json(document));
   }
-  api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, keys, adminsNeedCodes: env.NODE_ENV === 'production' }, cookie));
+  api.use(createAuthRouter({ db, mailer, background, publicOrigin: env.PUBLIC_ORIGIN, keys, adminsNeedCodes: env.NODE_ENV === 'production', confirmsEmails: confirmsEmails(env) }, cookie));
   api.use(createCatalogRouter(db, images));
   api.use(createCartRouter(db, images, env.PUBLIC_ORIGIN));
   api.use(createAddressRouter(db));

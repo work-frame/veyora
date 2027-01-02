@@ -36,9 +36,13 @@ export interface AuthDependencies {
   keys: AuthKeys;
   /** In production: an administrator without sign-in codes cannot sign in. */
   adminsNeedCodes: boolean;
+  /** False only in the staging shop under review: see confirmsEmails in config/env.ts. Required, so that no caller can forget it. */
+  confirmsEmails: boolean;
 }
 
-export function createAuthService({ db, mailer, background, publicOrigin, keys, adminsNeedCodes }: AuthDependencies) {
+type NewCustomer = Pick<UserRow, 'email' | 'full_name' | 'phone' | 'password_hash'>;
+
+export function createAuthService({ db, mailer, background, publicOrigin, keys, adminsNeedCodes, confirmsEmails }: AuthDependencies) {
   const findByEmail = (email: string) =>
     db.selectFrom('users').selectAll().where('email', '=', email).executeTakeFirst();
 
@@ -56,7 +60,38 @@ export function createAuthService({ db, mailer, background, publicOrigin, keys, 
     }
   }
 
+  /** Always a customer. Undefined if the address has an account, which then stays as it is. Ends all waiting registrations of the address. */
+  function createCustomer({ email, full_name, phone, password_hash: firstHash }: NewCustomer, password: string): Promise<UserRow | undefined> {
+    return db.transaction().execute(async (tx) => {
+      const created = await tx
+        .insertInto('users')
+        .values({ email, password_hash: firstHash, full_name, phone })
+        .onConflict((oc) => oc.column('email').doNothing())
+        .returningAll()
+        .executeTakeFirst();
+      await tx.deleteFrom('pending_registrations').where('email', '=', email).execute();
+      if (!created) return undefined;
+      // The account has its number only now, and its password belongs to that number.
+      const password_hash = await hashPassword(keys, { kind: 'user', id: created.id }, password);
+      await tx.updateTable('users').set({ password_hash }).where('id', '=', created.id).execute();
+      return { ...created, password_hash };
+    });
+  }
+
   return {
+    /**
+     * For the staging shop under review: the account exists at once, and nothing is emailed. An existing account stays
+     * as it is, and the caller is not told. Nobody has shown that the address is theirs: for invented data only.
+     */
+    async registerAtOnce(input: z.output<typeof registerBody>): Promise<void> {
+      if (confirmsEmails) throw new Error('This shop confirms email addresses first.');
+      const unused = { kind: 'registration', id: randomUUID() } as const;
+      const password_hash = await hashPassword(keys, unused, input.password);
+      const created = await createCustomer({ email: input.email, full_name: input.fullName, phone: input.phone, password_hash }, input.password);
+      // A new account needs a second hash. Without one here, a faster answer would say that the address was taken.
+      if (!created) await hashPassword(keys, unused, input.password);
+    },
+
     /** Does the same work whether or not the address is taken; only the email differs. */
     async register(input: z.output<typeof registerBody>): Promise<void> {
       const { token, hash } = createToken();
@@ -103,25 +138,7 @@ export function createAuthService({ db, mailer, background, publicOrigin, keys, 
         throw new AppError('VALIDATION_ERROR', message, { password: message });
       }
 
-      const user = await db.transaction().execute(async (tx) => {
-        const created = await tx
-          .insertInto('users')
-          .values({
-            email: pending.email,
-            password_hash: pending.password_hash,
-            full_name: pending.full_name,
-            phone: pending.phone,
-          })
-          .onConflict((oc) => oc.column('email').doNothing())
-          .returningAll()
-          .executeTakeFirst();
-        await tx.deleteFrom('pending_registrations').where('email', '=', pending.email).execute();
-        if (!created) return undefined;
-        // The account has its number only now, and its password belongs to that number.
-        const password_hash = await hashPassword(keys, { kind: 'user', id: created.id }, password);
-        await tx.updateTable('users').set({ password_hash }).where('id', '=', created.id).execute();
-        return { ...created, password_hash };
-      });
+      const user = await createCustomer(pending, password);
       // Reachable only with the emailed token, so this tells strangers nothing.
       if (!user) throw new AppError('CONFLICT', 'This account is already confirmed. Please sign in.');
       return { user, session: await createSession(db, keys, user) };
@@ -151,7 +168,7 @@ export function createAuthService({ db, mailer, background, publicOrigin, keys, 
       if (!user || !session) {
         throw new AppError(
           'UNAUTHENTICATED',
-          'Email or password is incorrect. If you just registered, confirm your email first.',
+          `Email or password is incorrect.${confirmsEmails ? ' If you just registered, confirm your email first.' : ''}`,
         );
       }
       return { user, session };

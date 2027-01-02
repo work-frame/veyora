@@ -34,7 +34,7 @@ export interface Operation {
 const message = z.object({ message: z.string() });
 
 export const OPERATIONS: Operation[] = [
-  { method: 'post', path: '/auth/register', summary: 'Start registration; emails a confirmation link', access: 'public', status: 202, body: registerBody, data: message },
+  { method: 'post', path: '/auth/register', summary: 'Start registration; emails a confirmation link. In the staging shop under review: creates the account at once and answers accountReady, also if the address already had one', access: 'public', status: 202, body: registerBody, data: message.extend({ accountReady: z.literal(true).optional() }) },
   { method: 'post', path: '/auth/register/confirm', summary: 'Create the account and sign in', access: 'public', status: 201, body: confirmRegistrationBody, data: userResponse },
   { method: 'post', path: '/auth/login', summary: 'Sign in', access: 'public', status: 200, body: loginBody, data: userResponse },
   { method: 'post', path: '/auth/logout', summary: 'End this session', access: 'public', status: 200, data: z.literal(true) },

@@ -15,7 +15,7 @@ Implemented in `0002_auth`, and `addresses` in `0008_addresses`.
 
 | Table | Key columns | Rules |
 | --- | --- | --- |
-| `users` | `email citext`, `password_hash`, `full_name`, `phone`, `role`, `disabled_at` | Unique email. `role` is `customer` or `admin`, default `customer`. Every row has a confirmed email. |
+| `users` | `email citext`, `password_hash`, `full_name`, `phone`, `role`, `disabled_at` | Unique email. `role` is `customer` or `admin`, default `customer`. Every row has a confirmed email, except in the staging shop under review: `staging.md`. |
 | `pending_registrations` | `email`, `password_hash`, `full_name`, `phone`, `token_hash`, `expires_at` | Becomes a `users` row when the emailed link is confirmed. Email is deliberately **not** unique. |
 | `sessions` | `token_hash`, `user_id`, `expires_at`, `last_seen_at` | Only the SHA-256 hash is stored. The token itself names its account, sealed with a secret outside the database. Cascades with the user. |
 | `admin_sign_in_codes` (0015) | `user_id`, `encrypted_key`, `last_step` | An administrator's second factor. The server's role may only read it and move `last_step` forward. |

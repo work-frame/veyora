@@ -52,6 +52,12 @@ export function createAuthRouter(deps: AuthDependencies, cookie: SessionCookie):
     const input = parseInput(registerBody, req.body);
     await consumeLimit(db, LIMITS.registerIp, clientAddress(req.ip));
     await consumeLimit(db, LIMITS.registerEmail, input.email);
+    if (!deps.confirmsEmails) {
+      await auth.registerAtOnce(input);
+      // The same words and status whether or not the address had an account.
+      sendOk(res, { message: 'Registration is complete. You can sign in now. If this email address already had an account, use the password you chose then.', accountReady: true }, 202);
+      return;
+    }
     await auth.register(input);
     sendOk(res, { message: 'Check your email for a link to finish creating your account.' }, 202);
   });

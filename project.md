@@ -180,7 +180,7 @@ How they were applied: a fresh backup (`~/veyora-backups/veyora-20270101-094952.
 - D5e (owner, 2026-12-27): orders store a carrier name and tracking number, both optional until dispatch.
 - D5f (owner, 2026-12-27): no free-delivery threshold in version 1.
 - D8 (owner, 2026-12-27): product prices include VAT. Checkout must not add VAT again.
-- D9 (owner, 2026-12-27): new accounts must confirm their email before they exist, to prevent account enumeration.
+- D9 (owner, 2026-12-27): new accounts must confirm their email before they exist, to prevent account enumeration. Exception (owner, 2027-01-02): not in the staging shop under review, see `docs/staging.md`.
 - D10 (owner, 2026-12-27): exact stock stays visible to customers for now, because the current pages use it.
 - D12 (owner, 2026-12-27): customers can cancel their own unpaid orders.
 - D14 (owner, 2026-12-27): guest order links expire after 30 days; a replacement can be requested through the order's email address.

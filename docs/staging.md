@@ -52,6 +52,28 @@ Every version after `4a5f0d8` needs them, or the server does not start. The repo
 
 Do not add them by hand. They are expected to arrive with a sync of the Blueprint. **A sync may change other settings or deploy,** so it is reviewed and approved first: `deployment.md`.
 
+### Registration without confirming the email
+
+Approved by the owner on 2 January 2027, for staging only. The server decides it from its own settings; nothing in the browser can.
+
+| | `SHOP_ENVIRONMENT=staging` **and** `REVIEW_MODE=true` | Everything else, so also the real shop |
+| --- | --- | --- |
+| `POST /auth/register` | 202, `{ message, accountReady: true }`. The customer's account exists at once. Not signed in yet: the page links to sign-in. | 202, `{ message }`. No account until the emailed link **and** the password are entered. |
+| Email | None | The confirmation, or a note to the owner of an existing account |
+| The address has an account | The same answer as for a new address. The account stays as it is, with its own password. Nobody is told. | The same answer as for a new address |
+| Registration that waits for its link | Not activated by itself. Registering again creates the account with the new password, and ends all older links of that address. | Ends after 24 hours |
+
+Settings that do not fit together stop the server, as before. The limits (3 registrations an hour for each address, 20 for each visitor), the password rules, and the administrator's password and sign-in codes are the same in both.
+
+**Accepted for staging only:**
+
+- Nobody has shown that an address is theirs. Anyone can take an address that has no account yet, so use invented data.
+- The answer does not say whether an address had an account. But someone who registers it and then tries to sign in with that password can find out: it works only if the address was new. Without an email, this cannot be hidden.
+
+**Recovering a password still needs a working mail service.** "Forgot password?" is the same in both shops: a link that works once, for 30 minutes, sent only by email. There is no other way, and none may be added. Without a mail service, a forgotten password on staging cannot be replaced: register another invented address. Order emails need the service too.
+
+**Never copy accounts from staging to the real shop:** their addresses are not confirmed.
+
 ### The local staging server
 
 `npm run staging`, below, was tested against a stand-in on this computer: PostgreSQL 17 with verified TLS and the restricted role, and a small program in place of Supabase Storage. Not tested as of 1 January 2027: Supabase's pooler with this role, its speed from Nigeria, and the hosted storage.
